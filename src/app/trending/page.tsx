@@ -2,7 +2,7 @@ import { StoryFeed } from "@/components/StoryFeed";
 import { Flame } from "@/components/CatIcons";
 
 import { publicPage } from "@/lib/publicPage";
-export const metadata = publicPage("/trending", "داغ‌ترین داستان‌ها | میوقصر کیه", "داستان‌های عاشقانه با بیشترین رأی رو بخون و نظر خودت رو بگو.");
+export const metadata = publicPage("/trending", "داغ‌ترین داستان‌ها | میوقصر کیه", "داستان‌های عاشقانه با بیشترین بازدید، نظر یا لایک رو بخون و نظر خودت رو بگو.");
 
 export default function TrendingPage() {
   return (
@@ -13,9 +13,7 @@ export default function TrendingPage() {
         </span>
         <div>
           <h1 className="text-base font-bold sm:text-lg">داغ‌ترین داستان‌ها</h1>
-          <p className="text-xs text-[var(--text-muted)]">
-            مرتب‌شده بر اساس بیشترین رأی
-          </p>
+
         </div>
       </div>
 

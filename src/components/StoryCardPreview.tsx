@@ -1,4 +1,5 @@
 "use client";
+import { StoryViews } from "./StoryViews";
 import { badges } from "@/lib/discovery";
 import { LiveDiscussion, ReportForm } from "./LiveDiscussion";
 import { likeKeyFor } from "./activity";
@@ -150,7 +151,7 @@ export function StoryCardPreview({
             </div>
           )}
           <div className="mt-1 text-xs text-[var(--text-muted)]">
-            {timeAgo} · {tag}
+            {timeAgo} · {tag} · <StoryViews id={id} views={story.views} />
           </div>
         </div>
         {!story.local && (

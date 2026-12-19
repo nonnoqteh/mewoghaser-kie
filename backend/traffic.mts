@@ -1,9 +1,27 @@
 import type { FastifyInstance } from "fastify";
 import type { DB, Tx } from "./db.mts";
 import { createHmac } from "node:crypto";
-import { ApiError } from "./validation.mts";
+import { ApiError, path, missing } from "./validation.mts";
 
 export function traffic(app: FastifyInstance, db: DB, secret: string) {
+  app.post("/api/stories/:id/view", async (req) => {
+    const { id } = path.parse(req.params);
+    return db.begin(async tx => {
+      const [story] = await tx`
+        SELECT views,(now() AT TIME ZONE 'Asia/Tehran')::date::text AS day
+        FROM posts WHERE id=${id} AND story_id IS NULL AND NOT hidden FOR UPDATE`;
+      if (!story) return missing();
+      // The short-lived key cannot be shared across stories or days.
+      const digest = createHmac("sha256", secret)
+        .update(`story:${story.day}:${id}:${req.owner}`).digest("hex");
+      const [fresh] = await tx`
+        INSERT INTO story_impressions(day,digest) VALUES (${story.day},${digest})
+        ON CONFLICT DO NOTHING RETURNING 1`;
+      if (!fresh) return { views: story.views };
+      const [updated] = await tx`UPDATE posts SET views=views+1 WHERE id=${id} RETURNING views`;
+      return { views: updated.views };
+    });
+  });
   app.post("/api/visit", async (req, res) => {
     if (!req.established) return res.code(204).send();
     const [{ day }] =

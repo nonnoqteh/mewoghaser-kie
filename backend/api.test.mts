@@ -140,6 +140,7 @@ test("concurrent votes, personal state, switching, repeats and bookmarks", async
     counts: { BOY: 0, GIRL: 0, BOTH: 20, NOT_ENOUGH_INFO: 0, NO_OPINION: 1 },
   });
   assert.equal((await b("GET", path)).poll.mine, null);
+  await b("POST", path + "/comments", { text: "نظر داغ", parentId: null }, 201);
   assert.equal(
     (await a("GET", "/stories?sort=trending&limit=1")).items[0].id,
     id,
@@ -711,4 +712,34 @@ test("narrator is required, public per story and only its owner can fill a legac
   assert.deepEqual(item.poll, poll);
   const other = await author("POST", "/stories", { ...story, narrator: "OBSERVER" }, 201);
   assert.equal((await reader("GET", "/stories/" + other.id)).narrator, "OBSERVER");
+});
+
+test("visible views deduplicate per reader and story, rankings paginate independently", async () => {
+  const a = visitor(), b = visitor();
+  const publish = async (body: string) => (await a("POST", "/stories",
+    { ...story, title: "رتبه‌سنج", category: "دانشگاه", body }, 201)).id;
+  const seen = await publish("روایت بازدید");
+  const hot = await publish("روایت نظر");
+  const liked = await publish("روایت لایک");
+  const path = "/stories/" + seen;
+  assert.equal((await a("GET", path)).views, 0);
+  const hits = await Promise.all([a("POST", path + "/view"), a("POST", path + "/view")]);
+  assert.deepEqual(hits, [{ views: 1 }, { views: 1 }]);
+  assert.equal((await b("POST", path + "/view")).views, 2);
+  assert.equal((await b("POST", "/stories/" + hot + "/view")).views, 1);
+  const comment = await b("POST", "/stories/" + hot + "/comments", {text:"پرسش",parentId:null},201);
+  await b("POST", "/stories/" + comment.id + "/view", undefined, 404);
+  await b("PUT", "/stories/" + liked + "/reaction", {reaction:"like"});
+  await b("PUT", path + "/vote", {choice:"BOY"});
+  const query = "/stories?limit=1&category=" + encodeURIComponent("دانشگاه") + "&q=" + encodeURIComponent("رتبه‌سنج") + "&sort=";
+  const page = await a("GET", query + "views");
+  assert.equal(page.items[0].id, seen);
+  assert.equal(page.items[0].views, 2);
+  const cursor = "&cursor=" + page.nextCursor;
+  assert.equal((await a("GET", query + "views" + cursor)).items[0].id, hot);
+  await a("GET", query + "likes" + cursor, undefined, 422);
+  assert.equal((await a("GET", query + "likes")).items[0].id, liked);
+  assert.equal((await a("GET", query + "trending")).items[0].id, hot);
+  await db`UPDATE posts SET hidden=true WHERE id=${seen}`;
+  await b("POST", path + "/view", undefined, 404);
 });

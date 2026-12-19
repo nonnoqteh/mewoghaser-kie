@@ -32,6 +32,7 @@ const settings = z.object({
 const limits = new Map([
   ["/api/support", 5],
   ["/api/visit", 60],
+  ["/api/stories/:id/view", 90],
   ["/api/stories", 5],
   ["/api/stories/:id/comments", 30],
   ["/api/reports", 10],
@@ -204,7 +205,7 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
   app.get("/health/live", async () => ({ ok: true }));
   app.get("/health/ready", async () => {
     const [version] =
-      await db`SELECT 1 FROM migrations WHERE name='012_registration.sql'`;
+      await db`SELECT 1 FROM migrations WHERE name='013_story_views.sql'`;
     if (!version)
       throw new ApiError(503, "NOT_READY", "پایگاه داده آماده نیست.");
     await db`SELECT 1 FROM posts,account_state,submissions LIMIT 0`;

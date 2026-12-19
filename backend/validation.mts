@@ -84,7 +84,7 @@ export const feed = page.extend({
     .refine((term) => Array.from(term).length >= 2 && term.length <= 160)
     .optional(),
   scope: z.enum(["mine", "liked", "voted"]).optional(),
-  sort: z.enum(["latest", "trending"]).default("latest"),
+  sort: z.enum(["latest", "trending", "views", "likes"]).default("latest"),
   category: z.enum(categories).optional(),
   saved: z.enum(["true", "false"]).optional(),
 });

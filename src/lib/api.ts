@@ -23,6 +23,7 @@ export type Story = Omit<StoryInput, "nickname" | "narrator"> & {
   poll: Poll;
   reactions: Reactions;
   isMine: boolean;
+  views: number;
   commentCount: number;
   saved: boolean;
 };
@@ -41,7 +42,7 @@ export type Page<T> = { items: T[]; nextCursor: string | null };
 export type ApiError = { error: { code: string; message: string } };
 export type FeedQuery = {
   scope?: "mine" | "liked" | "voted";
-  sort?: "latest" | "trending";
+  sort?: "latest" | "trending" | "views" | "likes";
   category?: Category;
   saved?: boolean;
   cursor?: string;

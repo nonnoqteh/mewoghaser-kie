@@ -9,6 +9,7 @@ export interface StoryPreviewItem {
   id: string;
   tag: Category;
   timeAgo: string;
+  views?: number;
   title: string;
   body: string;
   initialVotes: Votes;

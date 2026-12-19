@@ -17,9 +17,11 @@ import { useList } from "./useList";
 export function LiveFeed({
   detail,
   trending,
+  sort,
 }: {
   detail?: string;
   trending?: boolean;
+  sort: "views" | "trending" | "likes";
 }) {
   const [category, choose] = useState("");
   const [saved, toggle] = useState(false);
@@ -31,7 +33,7 @@ export function LiveFeed({
     const timer = setTimeout(() => search(short ? "" : input.trim()), 350);
     return () => clearTimeout(timer);
   }, [input, short]);
-  const query = new URLSearchParams({ sort: trending ? "trending" : "latest" });
+  const query = new URLSearchParams({ sort: trending ? sort : "latest" });
   if (term) query.set("q", term);
   if (category) query.set("category", category);
   if (saved) query.set("saved", "true");
@@ -61,7 +63,7 @@ export function LiveFeed({
         </div>
       )}
       {!detail && (
-        <form role="search" className="grid gap-2" onSubmit={(event) => {
+        <form role="search" className="mb-4 grid gap-2" onSubmit={(event) => {
           event.preventDefault();
           if (!short) search(input.trim());
         }}>
@@ -186,6 +188,7 @@ function LiveCard({
           body: s.body,
           timeAgo: new Date(s.createdAt).toLocaleDateString("fa-IR"),
           tag: s.category,
+          views: s.views,
           nickname: s.author.nickname ?? undefined,
           initialVotes: votes,
           initialLikes: r.likes - Number(r.mine === "like"),

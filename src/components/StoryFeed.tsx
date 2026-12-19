@@ -5,10 +5,12 @@ import { readStored } from "./readStored";
 import { useEffect, useState } from "react";
 import { Bookmark, PawPrint } from "@/components/CatIcons";
 import type { StoryPreviewItem } from "./storyPreview";
-import { voteKey } from "./activity";
+import { localCount } from "./StoryViews";
+import { Crown, Flame } from "./CatIcons";
+import { likeKeyFor, readNotes, voteKey } from "./activity";
 import { StoryQuest } from "./StoryQuest";
 import { searchable } from "@/lib/discovery";
-import { voteTotal, VERDICT_OPTIONS, type VerdictKey } from "@/lib/stories";
+import { categories, VERDICT_OPTIONS, type VerdictKey } from "@/lib/stories";
 import { StoryCardPreview } from "./StoryCardPreview";
 import { readStories, writeStories } from "./localStories";
 import { authorName, useCat } from "./catProfile";
@@ -17,15 +19,40 @@ import { SAMPLE_STORIES } from "./sampleStories";
 import { connected } from "@/lib/client";
 import { LiveFeed } from "./LiveFeed";
 const savedKey = "mewoghaser-kie:saved";
+const rankings = [
+  ["views", "پربازدیدترین", "بیشترین بازدید", PawPrint],
+  ["trending", "داغ‌ترین", "بیشترین نظر", Flame],
+  ["likes", "محبوب‌ترین", "بیشترین لایک", Crown],
+] as const;
+type Ranking = typeof rankings[number][0];
+
 export function StoryFeed(props: { detail?: string; trending?: boolean }) {
-  return connected ? <LiveFeed {...props} /> : <PreviewFeed {...props} />;
+  const [sort, choose] = useState<Ranking>("trending");
+  const Feed = connected ? LiveFeed : PreviewFeed;
+  return <>
+    {props.trending && (
+      <div role="group" aria-label="مرتب‌سازی داستان‌ها" className="mb-4 grid grid-cols-3 gap-1.5 sm:gap-3">
+        {rankings.map(([value, name, description, Icon]) => (
+          <button key={value} aria-pressed={sort === value} onClick={() => choose(value)}
+            className="flex flex-col items-center gap-1 rounded-2xl border border-[var(--border-warm)] bg-[var(--bg-card)] py-3 text-xs hover:bg-[var(--bg-soft)] aria-pressed:border-[var(--accent-primary)] aria-pressed:bg-[var(--bg-soft)] aria-pressed:text-[var(--accent-primary)] sm:text-base">
+            <Icon size={28} />
+            <strong>{name}</strong>
+            <small className="text-[var(--text-muted)]">{description}</small>
+          </button>
+        ))}
+      </div>
+    )}
+    <Feed {...props} sort={sort} />
+  </>;
 }
 function PreviewFeed({
   detail,
   trending = false,
+  sort,
 }: {
   detail?: string;
   trending?: boolean;
+  sort: Ranking;
 }) {
   const cat = useCat();
   const [local, setLocal] = useState<StoryPreviewItem[]>([]);
@@ -99,7 +126,7 @@ function PreviewFeed({
     return () => window.removeEventListener("storage", read);
   }, []);
   useEffect(() => {
-    if (detail || trending) return;
+    if (detail) return;
     function loadStories() {
       try {
         setLocal(readStories());
@@ -148,8 +175,21 @@ function PreviewFeed({
       (!filter || s.tag === filter) &&
       (!onlySaved || saved.includes(s.id)),
   );
-  if (trending)
-    list.sort((a, b) => voteTotal(b.initialVotes) - voteTotal(a.initialVotes));
+  const [scores, setScores] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!trending) return;
+    const scores: Record<string, number> = {};
+    for (const story of [...local, ...SAMPLE_STORIES]) {
+      const { id } = story;
+      try {
+        scores[id] = sort === "views" ? localCount(id)
+          : sort === "likes" ? (story.initialLikes ?? 0) + Number(localStorage.getItem(likeKeyFor(id)) === "1")
+          : story.comments.length + readNotes(id).filter(note => !note.deleted).length;
+      } catch { scores[id] = 0; }
+    }
+    setScores(scores);
+  }, [local, trending, sort]);
+  if (trending) list.sort((a, b) => (scores[b.id] ?? 0) - (scores[a.id] ?? 0));
   const visible = list.filter((s) => !hidden.has(s.id)).map((s) => s.id);
   const voted = new Set(Object.keys(votes));
   return (
@@ -176,7 +216,7 @@ function PreviewFeed({
                 onChange={(e) => setFilter(e.target.value)}
               >
                 <option value="">همه موضوع‌ها</option>
-                {Array.from(new Set(stories.map((s) => s.tag))).map((t) => (
+                {categories.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </select>

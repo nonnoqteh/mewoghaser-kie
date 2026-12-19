@@ -19,6 +19,7 @@ type CommonRow = Pick<Story, "id" | "body"> & {
 };
 type StoryRow = CommonRow &
   Pick<Story, "narrator" | "title" | "tags" | "category" | "saved"> & {
+    views: number;
     counts: Story["poll"]["counts"];
     choice: Story["poll"]["mine"];
   };
@@ -47,6 +48,7 @@ function asStory(row: StoryRow): Story {
     category: row.category,
     tags: row.tags,
     poll: { counts: row.counts, mine: row.choice },
+    views: row.views,
     commentCount: row.child_count,
     saved: row.saved,
   };
@@ -65,10 +67,10 @@ export function asComment(row: CommentRow): StoryComment {
 }
 
 export function reads(app: FastifyInstance, sql: DB, secret: string) {
-  const storySelect = (owner: string) => sql`
+  const storySelect = (owner: string, rank = sql`0`) => sql`
     SELECT p.id,p.created_at,p.title,p.narrator,p.body,p.category,p.tags,p.child_count,p.counts,
       p.likes,p.dislikes,p.profile_id IS NULL AS detached,f.nickname,f.avatar,f.coat,f.extras,b.choice,r.reaction,(s.post_id IS NOT NULL) AS saved,
-      p.votes AS rank,p.owner_id=${owner} AS is_mine
+      p.views,${rank} AS rank,p.owner_id=${owner} AS is_mine
     FROM posts p
     LEFT JOIN profiles f ON f.owner_id=p.profile_id
     LEFT JOIN ballots b ON b.post_id=p.id AND b.owner_id=${owner}
@@ -99,8 +101,11 @@ export function reads(app: FastifyInstance, sql: DB, secret: string) {
       ],
       q,
     );
-    const trending = q.sort === "trending";
-    const rows = await sql<Ranked<StoryRow>[]>`${storySelect(req.owner)}
+    const rank = {
+      latest: sql`0`, trending: sql`p.child_count`, views: sql`p.views`, likes: sql`p.likes`,
+    }[q.sort];
+    const ranked = q.sort !== "latest";
+    const rows = await sql<Ranked<StoryRow>[]>`${storySelect(req.owner, rank)}
       ${q.scope === "mine" ? sql`AND p.owner_id=${req.owner}` : sql``}
       ${q.scope === "voted" ? sql`AND b.post_id IS NOT NULL` : sql``}
       ${q.scope === "liked" ? sql`AND r.reaction='like'` : sql``}
@@ -118,11 +123,11 @@ export function reads(app: FastifyInstance, sql: DB, secret: string) {
       ${
         !after
           ? sql``
-          : trending
-            ? sql`AND (p.votes,p.created_at,p.id)<(${after.rank},${after.created_at},${after.id})`
+          : ranked
+            ? sql`AND (${rank},p.created_at,p.id)<(${after.rank},${after.created_at},${after.id})`
             : sql`AND (p.created_at,p.id)<(${after.created_at},${after.id})`
       }
-      ORDER BY ${trending ? sql`p.votes DESC,` : sql``} p.created_at DESC,p.id DESC
+      ORDER BY ${ranked ? sql`${rank} DESC,` : sql``} p.created_at DESC,p.id DESC
       LIMIT ${q.limit + 1}`;
     return finish(rows, asStory);
   });

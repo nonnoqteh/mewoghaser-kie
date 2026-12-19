@@ -3,6 +3,18 @@ export const categories = [
   "شکست عشقی",
   "کراش",
   "دوراهی رابطه",
+  "دوستی",
+  "خانواده",
+  "ازدواج",
+  "نامزدی",
+  "خیانت",
+  "جدایی",
+  "رابطه از راه دور",
+  "حسادت",
+  "اعتماد",
+  "محل کار",
+  "دانشگاه",
+  "فضای مجازی",
 ] as const;
 export type Category = (typeof categories)[number];
 export const limits = {
