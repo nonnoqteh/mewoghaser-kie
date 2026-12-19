@@ -33,3 +33,12 @@ for method,route in [("PUT","monitor"),("GET","monitor?path=other"),("GET","../m
         continue
     raise AssertionError(route)
 print("Panel history, backup and route tests passed")
+assert bridge["target"]("GET", "support?cursor=test") == "support?cursor=test&limit=10"
+route = "support/550e8400-e29b-41d4-a716-446655440000"
+assert bridge["target"]("PUT", route) == route
+for method, route in [("GET","support/other"),("PUT","support"),("POST","support")]:
+    try:
+        bridge["target"](method, route)
+    except ValueError:
+        continue
+    raise AssertionError(route)

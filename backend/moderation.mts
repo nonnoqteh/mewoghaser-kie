@@ -30,6 +30,7 @@ export function moderation(app: FastifyInstance, sql: DB, secret: string) {
   app.get("/api/admin/overview", async () => {
     const [stats] = await sql`SELECT
       (SELECT count(*)::int FROM profiles) AS profiles,
+      (SELECT count(*)::int FROM support_messages WHERE reply IS NULL AND created_at>now()-interval '30 days') AS support,
       (SELECT count(*)::int FROM reports WHERE decision IS NULL) AS pending,
       (SELECT count(*)::int FROM reports WHERE decision IS NOT NULL) AS reviewed,
       count(*)::int AS stories,

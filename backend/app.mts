@@ -1,3 +1,4 @@
+import { support } from "./support.mts";
 import { traffic, SpamError, recordSpam } from "./traffic.mts";
 import { notifications } from "./notifications.mts";
 import { activity } from "./activity.mts";
@@ -29,6 +30,7 @@ const settings = z.object({
 });
 
 const limits = new Map([
+  ["/api/support", 5],
   ["/api/visit", 60],
   ["/api/stories", 5],
   ["/api/stories/:id/comments", 30],
@@ -191,13 +193,14 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
   app.get("/health/live", async () => ({ ok: true }));
   app.get("/health/ready", async () => {
     const [version] =
-      await db`SELECT 1 FROM migrations WHERE name='010_narrator.sql'`;
+      await db`SELECT 1 FROM migrations WHERE name='011_support.sql'`;
     if (!version)
       throw new ApiError(503, "NOT_READY", "پایگاه داده آماده نیست.");
     await db`SELECT 1 FROM posts,account_state,submissions LIMIT 0`;
     return { ok: true };
   });
   traffic(app, db, config.SESSION_SECRET);
+  support(app, db, config.SESSION_SECRET);
   notifications(app, db);
   activity(app, db);
   reads(app, db, config.SESSION_SECRET);

@@ -1,8 +1,18 @@
 # پنل یک‌کلیکی میوقصر کیه برای ویندوز
 
-[دانلود MewoPanel.exe برای ویندوز ۶۴ بیتی](https://raw.githubusercontent.com/nonnoqteh/mewoghaser-kie/ea6f75e745bc0bbb0077e60833fc1067374a1984/MewoPanel.exe) · [اطلاعات انتشار و SHA-256](https://github.com/nonnoqteh/mewoghaser-kie/releases/tag/panel-v1.1.0)
+[دانلود MewoPanel.exe برای ویندوز ۶۴ بیتی](https://raw.githubusercontent.com/nonnoqteh/mewoghaser-kie/9285bbf6e36e9367a6a96672ca94c85683768d40/MewoPanel.exe) · [اطلاعات انتشار و SHA-256](https://github.com/nonnoqteh/mewoghaser-kie/releases/tag/panel-v1.2.0)
 
 برنامه را روی دستگاه شخصی و حساب ویندوزی که دیگران به آن دسترسی ندارند نگه دارید. فایل امضای دیجیتال ویندوز ندارد. اصالت منبع و هش فایل را پیش از اجرا بررسی کنید. برای استفادهٔ روزانه فایل را در یک مسیر ثابت بگذارید و به نوار وظیفه سنجاق کنید.
+
+## پیام‌های پشتیبانی در نسخهٔ ۱٫۲
+
+اگر پنل قبلاً متصل بوده، بعد از انتشار سایت روی سرور این فرمان را یک‌بار اجرا کنید. فایل رابط به‌روز می‌شود و کلید دستگاه حفظ می‌شود.
+
+```bash
+cd /opt/mewoghaser-kie && grep -q support deploy/panel-bridge.py && sudo install -o root -g mewo-panel -m 640 deploy/panel-bridge.py /var/lib/mewo-panel/bridge.py
+```
+
+نسخهٔ قبلی برنامه را ببندید و نسخهٔ جدید را در همان حساب ویندوز اجرا کنید. تب «پیام‌های پشتیبانی» تعداد و متن پیام‌های بی‌پاسخ را نشان می‌دهد. پاسخ نهایی است و کاربر آن را در «پیام‌های من» می‌بیند.
 
 ## معرفی یک‌بارهٔ دستگاه
 

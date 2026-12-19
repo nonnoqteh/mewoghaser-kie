@@ -91,6 +91,7 @@ export function withOwner<T>(
     const route = req.routeOptions.url;
     const privateAction =
       req.method === "DELETE" ||
+      route === "/api/support" ||
       route === "/api/logout" ||
       route === "/api/me/recovery" ||
       route === "/api/me/notifications/read" ||

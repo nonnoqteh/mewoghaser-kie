@@ -8,7 +8,7 @@ import {
   visibility,
   page,
   path,
-  resolution,
+  resolution, supportReply,
 } from "./validation.mts";
 
 const port = z.coerce.number().int().min(1).max(65535);
@@ -23,7 +23,7 @@ const env = z
 const host = "127.0.0.1:" + env.PANEL_PORT;
 const key = randomBytes(24).toString("base64url");
 const auth = Buffer.from("Bearer " + key);
-const panel = Fastify({ bodyLimit: 1024 });
+const panel = Fastify({ bodyLimit: 4096 });
 panel.addHook("onRequest", async (req, res) => {
   res
     .header("Cache-Control", "no-store")
@@ -82,6 +82,13 @@ async function request(endpoint: string, body?: object) {
 }
 panel.get("/panel/overview", async () => request("overview"));
 panel.get("/panel/traffic", async () => request("traffic"));
+panel.get("/panel/support", async req => {
+  const { cursor } = page.parse(req.query);
+  return request("support?limit=10" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+});
+panel.put("/panel/support/:id", async req =>
+  request("support/" + path.parse(req.params).id, supportReply.parse(req.body)),
+);
 panel.get("/panel/reports", async (req) => {
   const { cursor } = page.parse(req.query);
   return request(

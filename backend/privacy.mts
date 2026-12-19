@@ -71,6 +71,7 @@ async function eraseActivity(tx: Tx, owner: string) {
   await tx`DELETE FROM moderation_blocks WHERE owner_id=${owner}`;
   await tx`DELETE FROM moderation_log WHERE target=${owner}`;
   await tx`DELETE FROM bookmarks WHERE owner_id=${owner}`;
+  await tx`DELETE FROM support_messages WHERE owner_id=${owner}`;
   await tx`DELETE FROM submissions WHERE owner_id=${owner}`;
   await tx`UPDATE reports SET reporter_id=gen_random_uuid() WHERE reporter_id=${owner}`;
   await tx`DELETE FROM notifications WHERE actor=${owner} OR recipient=${owner}`;

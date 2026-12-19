@@ -1,6 +1,7 @@
 import type { DB } from "./db.mts";
 export async function cleanupExpired(db: DB) {
   await Promise.all([
+    db`DELETE FROM support_messages WHERE id IN (SELECT id FROM support_messages WHERE created_at<=now()-interval '30 days' LIMIT 10000)`,
     db`DELETE FROM daily_visits WHERE day < (now() AT TIME ZONE 'Asia/Tehran')::date-29`,
     db`DELETE FROM spam_totals WHERE day < (now() AT TIME ZONE 'Asia/Tehran')::date-29`,
     db`DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE created_at<now()-interval '30 days' LIMIT 10000)`,

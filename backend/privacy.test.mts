@@ -508,3 +508,49 @@ test("private notifications exclude self, duplicate and removed activity", async
   assert.equal((await a("GET", inbox)).items.length, 0);
   assert.equal((await b("GET", inbox)).items.length, 0);
 });
+
+test("private support isolates senders, retries safely, permits only admin replies and erases with owner", async () => {
+  const sender = user(), stranger = user();
+  const post = { topic: "bug", body: "  فرم کار نمی‌کنه  " };
+  const key = randomUUID();
+  await sender("GET", "/me");
+  await sender("POST", "/support", { ...post, body: " " }, 422, key);
+  const { id } = await sender("POST", "/support", post, 201, key);
+  assert.equal((await sender("POST", "/support", post, 201, key)).id, id);
+  await sender("POST", "/support", { ...post, topic: "idea" }, 409, key);
+  assert.deepEqual((await stranger("GET", "/support")).items, []);
+  const path = "/admin/support";
+  await stranger("GET", path, undefined, 401);
+  await sender("PUT", path + "/" + id, { reply: "test" }, 401);
+  async function admin(payload?: object, status = 200) {
+    const res = await app.inject({
+      method: payload ? "PUT" : "GET",
+      url: "/api" + path + (payload ? "/" + id : ""),
+      headers: { origin: env.APP_ORIGIN, authorization: "Bearer " + env.ADMIN_TOKEN },
+      payload,
+    });
+    assert.equal(res.statusCode, status, res.body);
+    return res.json();
+  }
+  const [item] = (await admin()).items;
+  assert.equal(item.body, post.body.trim());
+  assert.equal(item.owner_id, undefined);
+  await admin({ reply: " " }, 422);
+  await admin({ reply: "بررسی شد" });
+  await admin({ reply: "تغییر" }, 404);
+  assert.deepEqual((await admin()).items, []);
+  assert.equal((await sender("GET", "/support")).items[0].reply, "بررسی شد");
+  await sender("DELETE", "/me", { confirm: "DELETE" }, 204);
+  assert.equal((await db`SELECT id FROM support_messages WHERE id=${id}`).length, 0);
+});
+
+test("support paginates privately and limits frequent submissions", async () => {
+  const a = user();
+  for (let i=0; i<5; i++)
+    await a("POST", "/support", { topic:"idea", body: String(i) }, 201, randomUUID());
+  await a("POST", "/support", { topic:"idea", body:"extra" }, 429, randomUUID());
+  const first = await a("GET", "/support?limit=3");
+  const second = await a("GET", "/support?cursor=" + first.nextCursor);
+  assert.equal(new Set([...first.items,...second.items].map(x => x.id)).size, 5);
+  await user()("GET", "/support?cursor=" + first.nextCursor, undefined, 422);
+});

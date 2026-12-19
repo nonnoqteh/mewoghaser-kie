@@ -15,12 +15,12 @@ def target(method, route):
     if method == 'GET':
         if path in ('overview', 'traffic') and not query:
             return path
-        if path in ('reports', 'users', 'blocked', 'content', 'hidden', 'history'):
+        if path in ('support', 'reports', 'users', 'blocked', 'content', 'hidden', 'history'):
             params = {k: v for k, v in parse_qsl(query, max_num_fields=4)
-                      if k in ('q', 'cursor') and (path != 'reports' or k != 'q')}
+                      if k in ('q', 'cursor') and (path not in ('reports', 'support') or k != 'q')}
             return path + '?' + urlencode(dict(params, limit='10'))
     if method == 'PUT' and not query and re.fullmatch(
-            r'(reports|users|authors|content)/[a-fA-F0-9-]{36}', path):
+            r'(support|reports|users|authors|content)/[a-fA-F0-9-]{36}', path):
         return path
     raise ValueError('Unsupported request')
 

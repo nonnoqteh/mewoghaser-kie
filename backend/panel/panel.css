@@ -72,6 +72,8 @@ article,
 input {
   width: 100%;
 }
+textarea { width: 100%; resize: vertical; }
+textarea,
 input,
 button {
   padding: 10px 16px;

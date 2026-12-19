@@ -61,6 +61,7 @@ const sections = {
     "آمار و رشد",
     "روزها به وقت تهران هستن. هر حساب یا مهمان با بازدید صفحه، روزی یک بار در آمار فعال‌ها حساب می‌شه.",
   ],
+  support: ["پیام‌های پشتیبانی", "قدیمی‌ترین پیام بی‌پاسخ اول نمایش داده می‌شه. کاربر پاسخ رو در صفحهٔ پشتیبانی می‌بینه."],
   reports: [
     "گزارش‌های باز",
     "قدیمی‌ترین گزارش اول نمایش داده می‌شه. مسدودسازی نویسنده گزارش رو نمی‌بنده.",
@@ -166,6 +167,24 @@ const date = (value) => new Date(value).toLocaleString("fa-IR");
 function card(row) {
   const article = element("article", "");
   const footer = element("footer", "");
+  if (view === "support") {
+    const topic = { idea: "پیشنهاد", bug: "گزارش باگ", other: "سایر" };
+    const field = element("textarea", "");
+    field.rows = 3;
+    field.maxLength = 900;
+    field.placeholder = "پاسخ خصوصی به کاربر…";
+    field.setAttribute("aria-label", "پاسخ خصوصی");
+    const send = action("ارسال پاسخ", () => {
+      const reply = field.value.trim();
+      if (!reply) return field.focus();
+      if (confirm("پاسخ برای فرستنده ارسال بشه؟"))
+        load(false, "support/" + row.id, { reply });
+    }, true);
+    footer.append(send);
+    article.append(element("small", topic[row.topic] + " · " + date(row.createdAt)),
+      element("p", row.body), field, footer);
+    return article;
+  }
   if (view === "history") {
     article.append(
       element("small", date(row.createdAt)),
@@ -269,6 +288,8 @@ async function load(append = false, id, decision) {
       ),
     ]);
     if (controller.signal.aborted) return;
+    document.querySelector('[data-view="support"]').textContent =
+      "پیام‌های پشتیبانی (" + (stats.support ?? 0).toLocaleString("fa-IR") + ")";
     byId("stats").replaceChildren(
       ...Object.entries(labels).map(([field, label]) => {
         const item = element("div", label);
@@ -284,14 +305,14 @@ async function load(append = false, id, decision) {
       queue.append(
         element(
           "p",
-          view === "reports" ? "گزارش بازی نداریم." : "موردی پیدا نشد.",
+          view === "support" ? "پیام بی‌پاسخی نداریم." : view === "reports" ? "گزارش بازی نداریم." : "موردی پیدا نشد.",
         ),
       );
     cursor = page.nextCursor;
     byId("more").hidden = !cursor;
     byId("dashboard").hidden = byId("leave").hidden = false;
     byId("gate").hidden = true;
-    status.textContent = saved ? "تصمیم ثبت شد." : "";
+    status.textContent = saved ? (view === "support" ? "پاسخ ارسال شد." : "تصمیم ثبت شد.") : "";
   } catch (error) {
     if (controller.signal.aborted) return;
     if (error.message === "401") {

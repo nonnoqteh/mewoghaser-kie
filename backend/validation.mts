@@ -102,3 +102,4 @@ export const restriction = z.discriminatedUnion("blocked", [
   z.strictObject({ blocked: z.literal(false) }),
 ]);
 export const visibility = z.strictObject({ hidden: z.boolean() });
+export const supportReply = z.strictObject({ reply: required(900) });
