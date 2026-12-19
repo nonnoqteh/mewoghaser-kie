@@ -1,5 +1,6 @@
 "use client";
-import { connected, problem } from "@/lib/client";
+import Link from "@/components/AppLink";
+import { api, connected, problem } from "@/lib/client";
 import { Wardrobe } from "./Wardrobe";
 import { isOutfit, type Progress } from "@/lib/rewards";
 import { Account } from "./Account";
@@ -22,6 +23,17 @@ import { clearWelcomeDestination, welcomeDestination } from "@/components/FirstV
 import { CommunityRules } from "@/components/CommunityRules";
 import { Activity } from "./Activity";
 import styles from "./room.module.css";
+
+function MyCode() {
+  const [code, set] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{code: string}>("me/code", "GET", undefined, undefined, controller.signal)
+      .then(data => set(data.code)).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  return code ? <p className="text-xs">شناسهٔ جست‌وجوی من <bdi dir="ltr" className="select-all font-bold">#{code}</bdi></p> : null;
+}
 
 export default function Room() {
   const fitting = useRef<HTMLDetailsElement>(null);
@@ -75,8 +87,10 @@ export default function Room() {
         <header className={styles.welcome}>
           <div>
             <h1 className="text-xl font-bold">{registering ? "پیشی‌ت آماده‌ست!" : "پیشی من"}</h1>
+            {!registering && connected && <MyCode />}
             {registering && <p>یه نام مستعار انتخاب کن و قوانین رو بپذیر تا وارد «میوقصر کیه» بشی.</p>}
           </div>
+          {!registering && connected && <Link className="cat-secondary" href="/people"><PawPrint size={18} />جست‌وجوی کاربران</Link>}
           {!registering && <a className="cat-secondary" href="#saved">داستان‌های ذخیره‌شده</a>}
         </header>
         <section className={styles.preview}>
@@ -185,6 +199,16 @@ export default function Room() {
             کنار نظرها و پاسخ‌هام همین پیشی رو نشون بده
           </label>
           </details>
+          {connected && <div className="my-3 rounded-2xl bg-[var(--bg-soft)] px-4 py-3">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-bold">
+              <input type="checkbox" checked={cat.locked ?? false} onChange={e => change({locked: e.target.checked})} />
+              قفل پروفایل
+            </label>
+            <p className="text-xs leading-6 text-[var(--text-muted)]">
+              {cat.locked ? "فقط خودت فهرست داستان‌ها، نظرها و پاسخ‌هات رو توی پروفایل می‌بینی." : "کاربرها می‌تونن توی پروفایلت داستان‌ها، نظرها و پاسخ‌هات رو یک‌جا ببینن."}
+              {" "}با قفل هم اسمت در جست‌وجو و نوشته‌های عمومی‌ت در جای خودشون دیده می‌شن.
+            </p>
+          </div>}
           <CommunityRules />
           {registering && (
             <label className={styles.agree}>

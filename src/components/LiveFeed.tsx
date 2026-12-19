@@ -1,4 +1,5 @@
 "use client";
+import Link from "./AppLink";
 import { TrialStory } from "./Invitation";
 import { Rewards } from "./Rewards";
 import { StoryQuest } from "./StoryQuest";
@@ -68,6 +69,7 @@ export function LiveFeed({
       </>}
       {!detail && (
         <div className="filters">
+          <Link className="cat-secondary" href="/people"><PawPrint size={18} />جست‌وجوی کاربران</Link>
           <label>
             <PawPrint />
             <select

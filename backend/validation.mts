@@ -34,6 +34,7 @@ const extras = z
   .refine((a) => !(a.includes("تاج") && a.includes("کلاه")));
 export const profile = z.strictObject({
   acceptedRules: z.literal(true),
+  locked: z.boolean().optional(),
   nickname: required(limits.nickname).refine(name => /[\p{L}\p{N}]/u.test(name)),
   coat: z.number().int().min(0).max(5),
   extras,

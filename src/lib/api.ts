@@ -3,12 +3,17 @@ import type { Category, StoryInput, VerdictKey, Votes } from "./stories";
 // JSON representations. See docs/API.md for paths and authorization.
 export type Reaction = "like" | "dislike";
 export type Person = { id: string; nickname: string; following: boolean; followsMe: boolean };
+export type Member = Person & { locked: boolean };
+export type PublicWriting = {
+  id: string; storyId: string; title: string; text: string; reply: boolean; createdAt: string;
+};
 export type Author = { nickname: string | null };
 export type Profile = Author & {
   coat: number;
   extras: string[];
   avatar: boolean;
   acceptedRules: boolean;
+  locked: boolean;
 };
 export type Reactions = {
   likes: number;

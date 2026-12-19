@@ -21,6 +21,7 @@ export type CatProfile = {
   extras: string[];
   avatar: boolean;
   acceptedRules?: boolean;
+  locked?: boolean;
 };
 export const initialCat: CatProfile = {
   name: "",
@@ -84,6 +85,7 @@ export async function saveCat(cat: CatProfile) {
       coat: cat.coat,
       avatar: cat.avatar,
       acceptedRules: cat.acceptedRules,
+      locked: cat.locked ?? false,
     });
     window.dispatchEvent(new CustomEvent("profile-saved", { detail: profile }));
     return;

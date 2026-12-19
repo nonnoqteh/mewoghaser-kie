@@ -29,7 +29,7 @@ export function writes(app: FastifyInstance, sql: DB) {
   app.get("/api/me", async (req) => {
     const [profile] = await sql<
       Profile[]
-    >`SELECT nickname,coat,extras,avatar,rules_accepted_at IS NOT NULL AS "acceptedRules" FROM profiles WHERE owner_id=${req.owner}`;
+    >`SELECT nickname,coat,extras,avatar,locked,rules_accepted_at IS NOT NULL AS "acceptedRules" FROM profiles WHERE owner_id=${req.owner}`;
     return { profile: profile ?? null };
   });
   app.put("/api/me/profile", async (req) => {
@@ -47,12 +47,13 @@ export function writes(app: FastifyInstance, sql: DB) {
           );
       }
       const [profile] = await tx<Profile[]>`
-      INSERT INTO profiles(owner_id,nickname,coat,extras,avatar,rules_accepted_at)
-      VALUES (${req.owner},${p.nickname},${p.coat},${p.extras},${p.avatar},now())
+      INSERT INTO profiles(owner_id,nickname,coat,extras,avatar,locked,rules_accepted_at)
+      VALUES (${req.owner},${p.nickname},${p.coat},${p.extras},${p.avatar},${p.locked ?? true},now())
       ON CONFLICT (owner_id) DO UPDATE SET nickname=excluded.nickname,coat=excluded.coat,
         extras=excluded.extras,avatar=excluded.avatar,anonymous=false,
+        locked=COALESCE(${p.locked ?? null}::boolean,profiles.locked),
         rules_accepted_at=COALESCE(profiles.rules_accepted_at,excluded.rules_accepted_at)
-      RETURNING nickname,coat,extras,avatar,true AS "acceptedRules"`;
+      RETURNING nickname,coat,extras,avatar,locked,true AS "acceptedRules"`;
       return profile;
     });
   });

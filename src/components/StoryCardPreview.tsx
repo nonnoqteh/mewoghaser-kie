@@ -146,7 +146,8 @@ export function StoryCardPreview({
         <PixelCat seed={id} happy={!!selected} />
         <div className="min-w-0 grow [overflow-wrap:anywhere]">
           <b className="[overflow-wrap:anywhere]">
-            <bdi>{story.nickname?.trim() || "پیشی"}</bdi>
+            {live?.person ? <Link className="underline decoration-dotted underline-offset-4" href={"/people?user=" + live.person.id}><bdi>{live.person.nickname}</bdi></Link>
+              : <bdi>{story.nickname?.trim() || "پیشی"}</bdi>}
           </b>
           {story.narrator && (
             <div className="mt-1 text-xs font-bold text-[var(--accent-primary)]">

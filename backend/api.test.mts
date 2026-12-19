@@ -71,7 +71,7 @@ const story = {
   tags: ["قرار"],
   nickname: "دارچین",
 };
-const profile = { acceptedRules: true, nickname: "دارچین", coat: 0, extras: ["عینک"], avatar: true };
+const profile = { locked: false, acceptedRules: true, nickname: "دارچین", coat: 0, extras: ["عینک"], avatar: true };
 
 test("existing profile needs one acceptance and keeps its original consent date", async () => {
   const a = visitor();
@@ -806,4 +806,50 @@ test("opposite blocks are independent and erased profiles leave no connections",
   await b("GET", "/stories/" + left.id, undefined, 404);
   await b("DELETE", "/me", { confirm: "DELETE" }, 204);
   assert.deepEqual((await a("GET", "/me/people?list=blocked")).items, []);
+});
+
+test("directory matches Persian names and codes, protects private history and respects blocks", async () => {
+  const author = visitor(), reader = visitor(), peer = visitor();
+  const named = { ...profile, nickname: "پیشی کیان۱۲" };
+  await author("PUT","/me/profile",named);
+  await peer("PUT","/me/profile",named);
+  const a = await author("POST","/stories",story,201);
+  const b = await author("POST","/stories",{...story,body:"قصهٔ دوم من"},201);
+  const detached = await author("POST","/stories",{...story,body:"بدون نام"},201);
+  await db`UPDATE posts SET profile_id=NULL WHERE id=${detached.id}`;
+  const c = await peer("POST","/stories",{...story,title:"سوم"},201);
+  const root = await peer("POST","/stories/" + a.id + "/comments",{text:"سؤال",parentId:null},201);
+  await author("POST","/stories/" + a.id + "/comments",{text:"جواب",parentId:root.id},201);
+  await author("POST","/stories/" + c.id + "/comments",{text:"نظر",parentId:null},201);
+  const id = (await reader("GET","/stories/" + a.id)).person.id;
+  assert.deepEqual(await author("GET","/me/code"), { code: id.slice(0,6) });
+  const person = "/people/" + id;
+  const stories = person + "/writings?kind=stories";
+  const comments = person + "/writings?kind=comments";
+  const search = "/people?q=" + encodeURIComponent("كِيَان12");
+  const first = await reader("GET",search + "&limit=1");
+  const second = await reader("GET",search + "&limit=1&cursor=" + first.nextCursor);
+  assert.notEqual(first.items[0].id,second.items[0].id);
+  assert.equal((await reader("GET", "/people?q=%23" + id.slice(0,6))).items[0].id,id);
+  const data = await reader("GET",person);
+  assert.equal(data.locked,false);
+  assert.deepEqual(Object.keys(data).sort(),["following","followsMe","id","locked","nickname"]);
+  const list = await reader("GET",stories);
+  assert.deepEqual(list.items.map((p: {id:string}) => p.id),[b.id,a.id]);
+  assert.deepEqual((await reader("GET",comments)).items.map((p:{reply:boolean}) => p.reply),[false,true]);
+  const cursor = (await reader("GET",stories + "&limit=1")).nextCursor;
+  await author("PUT","/me/profile",{...named,locked:true});
+  assert.equal((await reader("GET",person)).locked,true);
+  await reader("GET",stories,undefined,404);
+  await reader("GET",comments,undefined,404);
+  await reader("GET",stories + "&cursor=" + cursor,undefined,404);
+  assert.equal((await reader("GET","/stories/" + a.id)).id,a.id);
+  await author("PUT","/me/profile",named);
+  const peerId = (await reader("GET","/stories/" + c.id)).person.id;
+  await reader("PUT","/people/" + peerId,{action:"block"},204);
+  assert.equal((await reader("GET",comments)).items.length,0);
+  await reader("PUT",person,{action:"block"},204);
+  assert.deepEqual((await reader("GET",search)).items,[]);
+  await reader("GET",person,undefined,404);
+  await reader("GET",stories,undefined,404);
 });

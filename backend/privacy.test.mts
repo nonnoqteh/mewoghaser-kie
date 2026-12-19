@@ -64,7 +64,7 @@ function user() {
     return res.json();
   };
 }
-const profile = { acceptedRules: true, nickname: "بادام", coat: 1, avatar: true, extras: [] };
+const profile = { locked: false, acceptedRules: true, nickname: "بادام", coat: 1, avatar: true, extras: [] };
 const story = {
   narrator: "BOY",
   title: "عنوان",

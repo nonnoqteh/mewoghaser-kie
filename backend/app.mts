@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { ApiError } from "./validation.mts";
 import type { DB } from "./db.mts";
+import { directory } from "./directory.mts";
 import { social } from "./social.mts";
 import { reads } from "./read.mts";
 import { writes } from "./write.mts";
@@ -207,7 +208,7 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
   app.get("/health/live", async () => ({ ok: true }));
   app.get("/health/ready", async () => {
     const [version] =
-      await db`SELECT 1 FROM migrations WHERE name='014_social.sql'`;
+      await db`SELECT 1 FROM migrations WHERE name='015_directory.sql'`;
     if (!version)
       throw new ApiError(503, "NOT_READY", "پایگاه داده آماده نیست.");
     await db`SELECT 1 FROM posts,account_state,submissions LIMIT 0`;
@@ -218,6 +219,7 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
   notifications(app, db);
   activity(app, db);
   reads(app, db, config.SESSION_SECRET);
+  directory(app, db, config.SESSION_SECRET);
   social(app, db, config.SESSION_SECRET);
   writes(app, db);
   privacy(app, db, cookies);

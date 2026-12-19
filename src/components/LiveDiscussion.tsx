@@ -12,6 +12,7 @@ import { Mascot } from "./Companion";
 import { VoteCat } from "./CatReaction";
 
 import { ReportForm } from "./ReportForm";
+import Link from "./AppLink";
 import { Social } from "./Social";
 export function LiveDiscussion({
   id,
@@ -169,7 +170,8 @@ function Note({ item, added }: { item: StoryComment; added: () => void }) {
           />
         </span>
       )}
-      <bdi className="font-bold">{item.author.nickname || "پیشی"}</bdi>
+      {item.person ? <Link className="font-bold underline decoration-dotted underline-offset-4" href={"/people?user=" + item.person.id}><bdi>{item.person.nickname}</bdi></Link>
+        : <bdi className="font-bold">{item.author.nickname || "پیشی"}</bdi>}
       {item.person && <Social person={item.person} post={item.id} comment />}
       <p className="whitespace-pre-wrap [overflow-wrap:anywhere] leading-7">
         {item.text}

@@ -4,6 +4,7 @@ import type { Person } from "@/lib/api";
 import { api, problem } from "@/lib/client";
 import { PawPrint, ReportCat, HideCat } from "./CatIcons";
 import { ReportForm } from "./ReportForm";
+import Link from "./AppLink";
 import { useList } from "./useList";
 
 type Action = "follow" | "unfollow" | "block" | "unblock";
@@ -87,7 +88,8 @@ function People({list}: {list:string}) {
     return () => window.removeEventListener(event, sync);
   }, [list,set]);
   return <>{items.map(person => <div key={person.id} className="border-t border-[var(--border-warm)] pt-3">
-    <bdi>{person.nickname}</bdi> <small>#{person.id.slice(0,6)}</small>
+    {list === "blocked" ? <bdi>{person.nickname}</bdi> :
+      <Link className="font-bold underline" href={"/people?user=" + person.id}><bdi>{person.nickname}</bdi></Link>} <small>#{person.id.slice(0,6)}</small>
     <Social person={person} blocked={list === "blocked"} />
   </div>)}{controls}</>;
 }
