@@ -24,6 +24,15 @@ after(async () => {
 let next = 0;
 function visitor(server = app, ip = "192.0.2." + ++next) {
   let cookie = "";
+  let registration: Promise<void> | undefined;
+  async function register() {
+    const created = await server.inject({
+      method: "PUT", url: "/api/me/profile", payload: profile,
+      remoteAddress: ip, headers: { origin: env.APP_ORIGIN, cookie },
+    });
+    assert.equal(created.statusCode, 200, created.body);
+    cookie = String(created.headers["set-cookie"] ?? cookie).split(";")[0];
+  }
   return async (
     method: "GET" | "PUT" | "POST" | "DELETE",
     url: string,
@@ -31,6 +40,8 @@ function visitor(server = app, ip = "192.0.2." + ++next) {
     status = 200,
     admin = false,
   ) => {
+    if (!cookie && !url.startsWith("/admin/") && !["/me", "/me/profile", "/recover"].includes(url))
+      await (registration ??= register());
     const res = await server.inject({
       method,
       url: "/api" + url,
@@ -60,14 +71,35 @@ const story = {
   tags: ["قرار"],
   nickname: "دارچین",
 };
-const profile = { nickname: "دارچین", coat: 0, extras: ["عینک"], avatar: true };
+const profile = { acceptedRules: true, nickname: "دارچین", coat: 0, extras: ["عینک"], avatar: true };
+
+test("existing profile needs one acceptance and keeps its original consent date", async () => {
+  const a = visitor();
+  const old = { ...profile, nickname: "LegacyCat" };
+  await a("PUT", "/me/profile", old);
+  await db`UPDATE profiles SET rules_accepted_at=NULL WHERE nickname=${old.nickname}`;
+  assert.deepEqual((await a("GET", "/me")).profile, { ...old, acceptedRules: false });
+  await a("GET", "/stories", undefined, 403);
+  await a("PUT", "/me/profile", old);
+  await a("GET", "/stories");
+  const stamp = async () => (await db`SELECT rules_accepted_at::text AS stamp FROM profiles WHERE nickname=${old.nickname}`)[0].stamp;
+  const first = await stamp();
+  assert.ok(first);
+  await a("PUT", "/me/profile", { ...old, coat: 1 });
+  assert.equal(await stamp(), first);
+});
 
 test("guest privacy, current profile names, ownership and two independent browsers", async () => {
   const a = visitor(),
     b = visitor();
   assert.deepEqual(await a("GET", "/me"), { profile: null });
-  const guest = await a("POST", "/stories", story, 201);
+  await a("POST", "/stories", story, 403);
+  await a("GET", "/stories", undefined, 403);
+  await a("PUT", "/me/profile", { ...profile, acceptedRules: false }, 422);
+  await a("PUT", "/me/profile", { ...profile, nickname: "  " }, 422);
   assert.deepEqual(await a("PUT", "/me/profile", profile), profile);
+  const guest = await a("POST", "/stories", story, 201);
+  await db`UPDATE posts SET profile_id=NULL WHERE id=${guest.id}`;
   const post = await a("POST", "/stories", story, 201);
   assert.deepEqual(Object.keys(post), ["id"]);
   const item = await b("GET", "/stories/" + post.id);
@@ -76,7 +108,7 @@ test("guest privacy, current profile names, ownership and two independent browse
   assert.equal(item.poll.mine, null);
   assert.equal(item.saved, false);
   assert.deepEqual(item.tags, story.tags);
-  assert.deepEqual(await b("GET", "/me"), { profile: null });
+  assert.deepEqual(await b("GET", "/me"), { profile });
   await a("PUT", "/me/profile", { ...profile, nickname: "پشمک" });
   await b("PUT", "/me/profile", { ...profile, nickname: "فندق" });
   assert.deepEqual((await b("GET", "/stories/" + guest.id)).author, {
@@ -335,33 +367,23 @@ test("liveness and database readiness", async () => {
 test("private posts and replies stay unnamed after a rename, with owner access", async () => {
   const a = visitor(),
     b = visitor();
-  await a("PUT", "/me/profile", { ...profile, anonymous: true });
-  assert.equal((await a("GET", "/me")).profile.anonymous, true);
-  const { id } = await a(
-    "POST",
-    "/stories",
-    { ...story, anonymous: true },
-    201,
-  );
-  const named = await a(
-    "POST",
-    "/stories",
-    { ...story, anonymous: false },
-    201,
-  );
+  await a("PUT", "/me/profile", profile);
+  await a("POST", "/stories", { ...story, anonymous: true }, 422);
+  const { id } = await a("POST", "/stories", story, 201);
+  const named = await a("POST", "/stories", story, 201);
   const path = "/stories/" + id + "/comments";
   const root = await a("POST", path, { text: "نظر", parentId: null }, 201);
   const reply = await a(
     "POST",
     path,
-    { text: "پاسخ", parentId: root.id, anonymous: true },
+    { text: "پاسخ", parentId: root.id },
     201,
   );
-  assert.equal(reply.author.nickname, null);
+  assert.equal(reply.author.nickname, profile.nickname);
+  await db`UPDATE posts SET profile_id=NULL WHERE id=${id} OR story_id=${id}`;
   await a("PUT", "/me/profile", {
     ...profile,
     nickname: "نونو",
-    anonymous: false,
   });
   const read = await b("GET", "/stories/" + id);
   assert.deepEqual(read.author, { nickname: null });
@@ -384,6 +406,7 @@ test("moderator overview aggregates visible activity without personal data", asy
   const path = "/admin/overview";
   await a("GET", path, undefined, 401);
   const stats = () => a("GET", path, undefined, 200, true);
+  await a("PUT", "/me/profile", profile);
   const start = await stats();
   const { id } = await a("POST", "/stories", story, 201);
   await a(
@@ -421,7 +444,7 @@ test("moderation restricts the account across recovery, keeps privacy actions an
     admin = visitor(),
     recovered = visitor();
   await a("PUT", "/me/profile", { ...profile, nickname: "قهوه‌ای" });
-  const post = await a("POST", "/stories", { ...story, anonymous: true }, 201);
+  const post = await a("POST", "/stories", story, 201);
   const { code } = await a("POST", "/me/recovery");
   const list = "/admin/users?q=" + encodeURIComponent("قهوه‌ای");
   await a("GET", list, undefined, 401);
@@ -518,8 +541,8 @@ test("visible page events count established sessions once per Tehran day and ret
     b = visitor();
   const path = "/admin/traffic";
   await a("GET", path, undefined, 401);
-  await a("GET", "/me");
-  await b("GET", "/me");
+  await a("PUT", "/me/profile", profile);
+  await b("PUT", "/me/profile", profile);
   await Promise.all([
     a("POST", "/visit", undefined, 204),
     a("POST", "/visit", undefined, 204),
@@ -627,9 +650,10 @@ test("changes, anonymous posting, moderation and deletion keep public search con
   const { id } = await a(
     "POST",
     "/stories",
-    { ...story, title: "پونه‌زار", body: "روزی چند بار", anonymous: true },
+    { ...story, title: "پونه‌زار", body: "روزی چند بار" },
     201,
   );
+  await db`UPDATE posts SET profile_id=NULL WHERE id=${id}`;
   const find = async (term: string) =>
     (await b("GET", "/stories?q=" + encodeURIComponent(term))).items;
   assert.equal((await find("پونه زار"))[0].author.nickname, null);
@@ -669,7 +693,7 @@ test("narrator is required, public per story and only its owner can fill a legac
   const author = visitor(), reader = visitor();
   for (const narrator of [undefined, null, "other"])
     await visitor()("POST", "/stories", { ...story, narrator }, 422);
-  const { id } = await author("POST", "/stories", { ...story, anonymous: true }, 201);
+  const { id } = await author("POST", "/stories", story, 201);
   const path = "/stories/" + id;
   assert.equal((await reader("GET", path)).narrator, "BOY");
   const poll = await reader("PUT", path + "/vote", { choice: "GIRL" });
@@ -683,7 +707,7 @@ test("narrator is required, public per story and only its owner can fill a legac
   await author("PUT", route, { narrator: "BOY" }, 409);
   const item = await reader("GET", path);
   assert.equal(item.narrator, "GIRL");
-  assert.equal(item.author.nickname, null);
+  assert.equal(item.author.nickname, profile.nickname);
   assert.deepEqual(item.poll, poll);
   const other = await author("POST", "/stories", { ...story, narrator: "OBSERVER" }, 201);
   assert.equal((await reader("GET", "/stories/" + other.id)).narrator, "OBSERVER");

@@ -18,6 +18,14 @@ try {
   await db`ANALYZE posts`;
   const [{ id }] = await db`SELECT id FROM posts LIMIT 1`;
   const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  const cookies: string[] = [];
+  for (let i=0; i<100; i++) {
+    const res = await app.inject({ method: "PUT", url: "/api/me/profile",
+      remoteAddress: "192.0.2." + (i+1), headers: { origin },
+      payload: { nickname: "پیشی", acceptedRules: true, coat: 0, avatar: true, extras: [] } });
+    assert.equal(res.statusCode, 200);
+    cookies.push(String(res.headers["set-cookie"]).split(";")[0]);
+  }
   async function measure(
     name: string,
     count: number,
@@ -47,21 +55,21 @@ try {
   }
   await measure("feed", 400, async (i) => {
     const response = await fetch(
-      base + "/api/stories?sort=" + (i % 2 ? "latest" : "trending"),
+      base + "/api/stories?sort=" + (i % 2 ? "latest" : "trending"), { headers: {cookie: cookies[i%100]} },
     );
     assert.equal(response.status, 200);
     assert.equal((await response.json()).items.length, 20);
   });
-  await measure("same story votes", 100, async () => {
+  await measure("same story votes", 100, async (i) => {
     const response = await fetch(base + "/api/stories/" + id + "/vote", {
       method: "PUT",
-      headers: { origin, "content-type": "application/json" },
+      headers: { cookie: cookies[i], origin, "content-type": "application/json" },
       body: JSON.stringify({ choice: "BOTH" }),
     });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).mine, "BOTH");
   });
-  const result = await fetch(base + "/api/stories/" + id);
+  const result = await fetch(base + "/api/stories/" + id, { headers: { cookie: cookies[0] } });
   assert.equal((await result.json()).poll.counts.BOTH, 100);
 } finally {
   await app.close();

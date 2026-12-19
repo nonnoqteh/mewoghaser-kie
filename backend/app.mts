@@ -183,6 +183,17 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
     }
   });
 
+  const onboarding = new Set(["/api/me", "/api/me/profile", "/api/recover", "/api/logout"]);
+  app.addHook("preHandler", async req => {
+    const route = req.routeOptions.url;
+    if (!route?.startsWith("/api/") || route.startsWith("/api/admin/") || onboarding.has(route)) return;
+    const [registered] = req.owner ? await db`
+      SELECT 1 FROM profiles WHERE owner_id=${req.owner}
+      AND nickname IS NOT NULL AND rules_accepted_at IS NOT NULL` : [];
+    if (!registered)
+      throw new ApiError(403, "PROFILE_REQUIRED", "اول پروفایل پیشی رو تکمیل کن و قوانین رو بپذیر.");
+  });
+
   if (config.METRICS_TOKEN) {
     if (
       [config.SESSION_SECRET, config.ADMIN_TOKEN].includes(config.METRICS_TOKEN)
@@ -193,7 +204,7 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
   app.get("/health/live", async () => ({ ok: true }));
   app.get("/health/ready", async () => {
     const [version] =
-      await db`SELECT 1 FROM migrations WHERE name='011_support.sql'`;
+      await db`SELECT 1 FROM migrations WHERE name='012_registration.sql'`;
     if (!version)
       throw new ApiError(503, "NOT_READY", "پایگاه داده آماده نیست.");
     await db`SELECT 1 FROM posts,account_state,submissions LIMIT 0`;

@@ -20,7 +20,7 @@ export type CatProfile = {
   coat: number;
   extras: string[];
   avatar: boolean;
-  anonymous?: boolean;
+  acceptedRules?: boolean;
 };
 export const initialCat: CatProfile = {
   name: "",
@@ -57,7 +57,7 @@ export function useCat() {
               value.extras.includes(x),
             ),
             avatar: value.avatar === true,
-            anonymous: value.anonymous === true,
+            acceptedRules: value.acceptedRules === true,
           });
       } catch {
         /* Defaults remain usable when storage is disabled. */
@@ -76,13 +76,14 @@ export function useCat() {
   return connected ? remote : cat;
 }
 export async function saveCat(cat: CatProfile) {
+  if (!cat.acceptedRules || !cat.name.trim()) throw new Error("پروفایل رو تکمیل کن.");
   if (connected) {
     const profile = await api<Profile>("me/profile", "PUT", {
-      nickname: cat.name || null,
+      nickname: cat.name,
       extras: cat.extras,
       coat: cat.coat,
       avatar: cat.avatar,
-      anonymous: !!cat.anonymous,
+      acceptedRules: cat.acceptedRules,
     });
     window.dispatchEvent(new CustomEvent("profile-saved", { detail: profile }));
     return;
@@ -99,5 +100,5 @@ export function authorName(
   fallback?: string,
 ) {
   const name = profileId && profileId === cat.profileId ? cat.name : fallback;
-  return name?.trim() || "گربهٔ ناشناس";
+  return name?.trim() || "پیشی";
 }

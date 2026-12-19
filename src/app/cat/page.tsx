@@ -16,19 +16,29 @@ import {
 } from "@/components/catProfile";
 import { Mascot } from "@/components/Companion";
 import { PawPrint } from "@/components/CatIcons";
-import { welcomeDestination } from "@/components/FirstVisit";
+import { SavedStories } from "./SavedStories";
+import { clearWelcomeDestination, welcomeDestination } from "@/components/FirstVisit";
 import { CommunityRules } from "@/components/CommunityRules";
 import { Activity } from "./Activity";
 import styles from "./room.module.css";
 
 export default function Room() {
+  const fitting = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function showWardrobe() {
+      if (location.hash === "#wardrobe" && fitting.current) {
+        fitting.current.open = true;
+        document.getElementById("wardrobe")?.scrollIntoView();
+      }
+    }
+    showWardrobe();
+    window.addEventListener("hashchange", showWardrobe);
+    return () => window.removeEventListener("hashchange", showWardrobe);
+  }, []);
   const [progress, setProgress] = useState<Progress>();
   const saved = useCat();
-  const [destination, setDestination] = useState<string | null>(null);
-  useEffect(() => {
-    const path = welcomeDestination();
-    if (path) setDestination(path);
-  }, []);
+  const registering = !saved.acceptedRules || !saved.profileId || !saved.name.trim();
+  const [accepted, accept] = useState(false);
   const [draft, edit] = useState<CatProfile | null>(null);
   const cat = draft ?? saved;
   const [saving, setSaving] = useState(false);
@@ -61,25 +71,14 @@ export default function Room() {
         id="customize"
         style={{ scrollMarginTop: 100 }}
       >
-        {destination && (
-          <header className={styles.welcome}>
-            <div>
-              <h1 className="text-xl font-bold">به «میوقصر کیه» خوش اومدی!</h1>
-              <p>توی «پیشی من» می‌تونی با یه اسم مستعار پروفایل بسازی.</p>
-              <p>
-                مسئولیت اطلاعاتی که منتشر می‌کنی با خودته. مشخصات شخصی خودت و
-                بقیه رو ننویس.
-              </p>
-            </div>
-            <button onClick={() => window.location.replace(destination)}>
-              ادامه بدون پروفایل
-            </button>
-          </header>
-        )}
+        <header className={styles.welcome}>
+          <div>
+            <h1 className="text-xl font-bold">{registering ? "پیشی‌ت آماده‌ست!" : "پیشی من"}</h1>
+            {registering && <p>یه نام مستعار انتخاب کن و قوانین رو بپذیر تا وارد «میوقصر کیه» بشی.</p>}
+          </div>
+          {!registering && <a className="cat-secondary" href="#saved">داستان‌های ذخیره‌شده</a>}
+        </header>
         <section className={styles.preview}>
-          {!destination && (connected || !saved.profileId) && (
-            <h1 className="text-xl font-bold mb-4">پیشی من</h1>
-          )}
           <div className={styles.stage}>
             <b>
               <bdi>{cat.name.trim() || "پیشی"}</bdi>
@@ -121,23 +120,12 @@ export default function Room() {
           >
             {hits > 0 && hits.toLocaleString("fa-IR") + " بار پرید!"}
           </p>
-          {!destination && progress && (connected || saved.profileId) && (
-            <Wardrobe
-              state={progress}
-              cat={cat}
-              wear={(item) => {
-                wear(item);
-                play("love");
-              }}
-            />
-          )}
-          <CommunityRules expanded={!!destination} />
         </section>
-        <section>
-          <label>
-            نام مستعار پیشی (اختیاری)
+        <section className={styles.settings}>
+          <label className="font-bold">
+            نام مستعار پیشی
             <input
-              aria-describedby="cat-name-hint"
+              required
               maxLength={limits.nickname}
               autoComplete="off"
               placeholder="مثلاً دارچین"
@@ -145,12 +133,11 @@ export default function Room() {
               onChange={(e) => change({ name: e.target.value })}
             />
           </label>
-          <small id="cat-name-hint" className="block leading-6">
-            اسم واقعی‌ت رو ننویس. این اسم کنار داستان‌ها، نظرها و پاسخ‌های این
-            پروفایل میاد مگر اینکه ناشناس بنویسی. اگه تغییرش بدی، نوشته‌های قبلی
-            هم با اسم تازه نشون داده می‌شن. اگه خالی بذاری، «گربهٔ ناشناس» دیده
-            می‌شه.
-          </small>
+          {cat.name && !/[\p{L}\p{N}]/u.test(cat.name) && (
+            <p role="alert">نام مستعار باید دست‌کم یک حرف یا عدد داشته باشه.</p>
+          )}
+          <details className={styles.fitting} ref={fitting}>
+            <summary><PawPrint size={22} /> اتاق پرو <small>رنگ، طرح و وسایل پیشی</small></summary>
           <fieldset>
             <legend>رنگ و طرح</legend>
             {coats.map(([title, color], i) => (
@@ -185,30 +172,35 @@ export default function Room() {
               </button>
             ))}
           </fieldset>
-          <label className="flex items-center gap-2 my-4 text-sm">
-            <input
-              type="checkbox"
-              checked={cat.anonymous ?? false}
-              onChange={(e) => change({ anonymous: e.target.checked })}
-            />
-            نوشته‌های جدیدم پیش‌فرض ناشناس باشن
-          </label>
+          {progress && (
+            <Wardrobe state={progress} cat={cat} wear={(item) => { wear(item); play("love"); }} />
+          )}
           <label className="flex items-center gap-2 my-4 text-sm">
             <input
               type="checkbox"
               checked={cat.avatar}
               onChange={(e) => change({ avatar: e.target.checked })}
             />
-            آواتار نظرها و پاسخ‌های با نامم همین پیشی باشه
+            کنار نظرها و پاسخ‌هام همین پیشی رو نشون بده
           </label>
+          </details>
+          <CommunityRules />
+          {registering && (
+            <label className={styles.agree}>
+              <input required type="checkbox" checked={accepted} onChange={e => accept(e.target.checked)} />
+              قوانین و حریم خصوصی رو خوندم و می‌پذیرم
+            </label>
+          )}
           <button
             className={styles.save}
-            disabled={saving}
+            disabled={saving || !/[\p{L}\p{N}]/u.test(cat.name) || (registering && !accepted)}
             onClick={async () => {
               setSaving(true);
               try {
-                await saveCat({ ...cat, name: cat.name.trim() });
-                if (destination) {
+                await saveCat({ ...cat, name: cat.name.trim(), acceptedRules: registering ? accepted : true });
+                if (registering) {
+                  const destination = welcomeDestination() ?? (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/";
+                  clearWelcomeDestination();
                   window.location.replace(destination);
                   return;
                 }
@@ -227,28 +219,28 @@ export default function Room() {
             }}
           >
             <PawPrint />
-            {destination ? "ذخیرهٔ پیشی و ادامه" : "ذخیرهٔ تغییرات"}
+            {saving ? "در حال ثبت…" : registering ? "ثبت و تکمیل پروفایل" : "ذخیرهٔ تغییرات"}
           </button>
           <p role="status" className="text-sm mt-2">
             {status}
           </p>
         </section>
       </div>
-      {!destination && connected && (
+      {!registering && <SavedStories />}
+      {!registering && connected && (
         <>
           <LiveActivity />
           <Rewards owner="current" full onProgress={setProgress} />
         </>
       )}
       {connected && (
-        <Account key={String(!!destination)} welcome={!!destination} />
+        <Account key={String(registering)} welcome={registering} />
       )}
-      {!destination && !connected && saved.profileId && (
+      {!registering && !connected && saved.profileId && (
         <>
           <Activity
             key={saved.profileId}
             owner={saved.profileId}
-            name={saved.name}
           />
           <Rewards
             onProgress={setProgress}

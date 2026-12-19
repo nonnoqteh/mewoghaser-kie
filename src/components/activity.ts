@@ -74,7 +74,7 @@ export function readActivity(owner: string) {
 export function changeWriting(
   owner: string,
   item: ActivityItem,
-  edit?: { title: string; text: string; anonymous: boolean },
+  edit?: { title: string; text: string },
 ) {
   const { storyId: id, noteIndex } = item;
   if (noteIndex !== undefined) {
@@ -84,7 +84,7 @@ export function changeWriting(
       throw new Error("Missing comment");
     // Keep indexes stable so replies and ratings never move to another comment.
     notes[noteIndex] = edit
-      ? { ...note, text: edit.text, anonymous: edit.anonymous }
+      ? { ...note, text: edit.text }
       : { parent: note.parent, text: "", deleted: true };
     sessionStorage.setItem(notesKey(id), JSON.stringify(notes));
     return;
@@ -97,7 +97,6 @@ export function changeWriting(
       ...stories[index],
       title: edit.title,
       body: edit.text,
-      anonymous: edit.anonymous,
     };
     writeStories(stories);
   } else {

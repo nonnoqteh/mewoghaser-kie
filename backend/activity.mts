@@ -20,8 +20,8 @@ export async function award(tx: Tx, owner: string, task: Task) {
     await tx`INSERT INTO cat_progress(owner_id,state) VALUES (${owner},${tx.json(state)})
  ON CONFLICT (owner_id) DO UPDATE SET state=excluded.state`;
 }
-const editStory = story.pick({ title: true, body: true, anonymous: true });
-const editComment = comment.pick({ text: true, anonymous: true });
+const editStory = story.pick({ title: true, body: true });
+const editComment = comment.pick({ text: true });
 export function activity(app: FastifyInstance, db: DB) {
   app.get("/api/me/progress", async (req) => {
     const [row] =
@@ -55,10 +55,9 @@ export function activity(app: FastifyInstance, db: DB) {
           "title" in data ? data.title : "",
           id,
         );
-        // Edits can detach the public identity, never attach a former guest or anonymous post.
+        // Preserve the original attribution, including detached historical posts.
         const [updated] = await tx`UPDATE posts p SET
- title=${"title" in data ? data.title : null},body=${"body" in data ? data.body : data.text},
- profile_id=CASE WHEN ${data.anonymous === true} THEN NULL ELSE p.profile_id END
+ title=${"title" in data ? data.title : null},body=${"body" in data ? data.body : data.text}
  WHERE id=${id} AND owner_id=${req.owner} AND NOT hidden
  AND (story_id IS NULL)=${kind === "stories"}
  AND (p.story_id IS NULL OR EXISTS(SELECT 1 FROM posts s WHERE s.id=p.story_id AND NOT s.hidden))

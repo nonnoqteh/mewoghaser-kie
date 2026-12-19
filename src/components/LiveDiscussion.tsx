@@ -110,8 +110,6 @@ function Thread({
   );
   const cat = useCat();
   const [text, write] = useState("");
-  const [privacy, choose] = useState<boolean>();
-  const anonymous = privacy ?? cat.anonymous ?? false;
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   const retry = useRef({ data: "", key: "" });
@@ -131,7 +129,6 @@ function Thread({
             const body = {
               text: text.trim(),
               parentId: parent ?? null,
-              anonymous: anonymous || !cat.profileId,
             };
             const data = JSON.stringify(body);
             if (retry.current.data !== data)
@@ -145,7 +142,6 @@ function Thread({
             set((old) => [note, ...old.filter((n) => n.id !== note.id)]);
             added();
             write("");
-            choose(undefined);
             retry.current = { data: "", key: "" };
             reward(undefined, "comment");
           } catch (e) {
@@ -156,7 +152,7 @@ function Thread({
         }}
       >
         <fieldset disabled={busy}>
-          <Byline cat={cat} anonymous={anonymous} onChange={choose} />
+          <Byline cat={cat} />
           <textarea
             required
             maxLength={limits.comment}
@@ -215,7 +211,7 @@ function Note({ item, added }: { item: StoryComment; added: () => void }) {
           />
         </span>
       )}
-      <bdi className="font-bold">{item.author.nickname || "گربهٔ ناشناس"}</bdi>
+      <bdi className="font-bold">{item.author.nickname || "پیشی"}</bdi>
       <p className="whitespace-pre-wrap [overflow-wrap:anywhere] leading-7">
         {item.text}
       </p>

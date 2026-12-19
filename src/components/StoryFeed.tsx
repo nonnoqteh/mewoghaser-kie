@@ -99,7 +99,7 @@ function PreviewFeed({
     return () => window.removeEventListener("storage", read);
   }, []);
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_BASE_PATH || detail || trending) return;
+    if (detail || trending) return;
     function loadStories() {
       try {
         setLocal(readStories());

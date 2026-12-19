@@ -134,3 +134,13 @@
     gap: 0;
   }
 }
+.savedRow {
+  border-top: 1px dashed var(--border-warm);
+  margin-top: 10px;
+  padding-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.savedRow button { font-size: 13px; }

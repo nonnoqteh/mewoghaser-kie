@@ -19,9 +19,7 @@ const muted = "text-xs font-normal text-[var(--text-muted)]";
 export function StoryForm() {
   const retry = useRef({ data: "", key: "" });
   const cat = useCat();
-  const [privateChoice, setPrivateChoice] = useState<boolean>();
-  const anonymous = privateChoice ?? cat.anonymous ?? false;
-  const preview = !!process.env.NEXT_PUBLIC_BASE_PATH;
+  const preview = !connected;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [status, setStatus] = useState<"editing" | "sending" | "sent">(
@@ -36,7 +34,7 @@ export function StoryForm() {
       new FormData(event.currentTarget),
       title,
       body,
-      cat.profileId && !anonymous ? cat.name : undefined,
+      cat.name,
     );
     if (!input) {
       setError("نقش راوی، عنوان، متن و موضوع داستان رو بررسی کن.");
@@ -52,7 +50,6 @@ export function StoryForm() {
           body: input.body,
           tag: input.category,
           profileId: cat.profileId,
-          anonymous,
         });
         setStatus("sent");
         reward(connected ? undefined : cat.profileId, "story");
@@ -61,7 +58,6 @@ export function StoryForm() {
       const payload = {
         ...input,
         nickname: undefined,
-        anonymous: anonymous || !cat.profileId,
       };
       const data = JSON.stringify(payload);
       if (connected && retry.current.data !== data)
@@ -107,7 +103,7 @@ export function StoryForm() {
         disabled={status === "sending"}
         className="min-w-0 space-y-5 text-sm font-bold"
       >
-        <Byline cat={cat} anonymous={anonymous} onChange={setPrivateChoice} />
+        <Byline cat={cat} />
         <NarratorField />
         <label className="block">
           عنوان داستان

@@ -1,47 +1,33 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { readStored } from "./readStored";
+import { useCat } from "./catProfile";
+import { connected } from "@/lib/client";
+import { AppShell } from "./AppShell";
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const seen = "mewoghaser-kie:welcomed";
 const destination = "mewoghaser-kie:return";
 
-export function FirstVisit() {
+export function FirstVisit({ children }: { children: ReactNode }) {
+  const cat = useCat();
   const pathname = usePathname();
-  const redirecting = useRef(false);
+  const [ready, setReady] = useState(connected);
+  const complete = !!(cat.profileId && cat.name.trim() && cat.acceptedRules);
+  const onProfile = pathname.replace(/\/$/, "") === "/cat";
+  useEffect(() => setReady(true), []);
   useEffect(() => {
-    if (redirecting.current) return;
-    const route = pathname.replace(/\/$/, "");
-    if (
-      !/^(?:|\/submit|\/trending|\/cat)$/.test(route)
-    )
-      return;
+    if (!ready || complete || onProfile) return;
     try {
-      if (
-        localStorage.getItem(seen) ||
-        readStored(localStorage, "mewoghaser-kie:cat")
-      ) {
-        if (route !== "/cat") sessionStorage.removeItem(destination);
-        return;
-      }
-      // Mark the first visit before leaving, so Back and guest navigation never loop.
-      const target =
-        route === "/cat"
-          ? base + "/"
-          : location.pathname + location.search + location.hash;
-      sessionStorage.setItem(destination, target);
-      localStorage.setItem(seen, "1");
-      if (route !== "/cat") {
-        redirecting.current = true;
-        location.replace(base + "/cat/");
-      }
-    } catch {
-      // Keep the requested page accessible when browser storage is unavailable.
-    }
-  }, [pathname]);
-  return null;
+      sessionStorage.setItem(destination, location.pathname + location.search + location.hash);
+    } catch { /* Continue to registration even when storage is disabled. */ }
+    location.replace(base + (base ? "/cat/" : "/cat"));
+  }, [ready, complete, onProfile, pathname]);
+  if (!ready || (!complete && !onProfile))
+    return <p role="status" className="p-8 text-center">در حال آماده‌سازی پیشی…</p>;
+  if (!complete)
+    return <main className="mx-auto max-w-[896px] px-4 py-6">{children}</main>;
+  return <AppShell>{children}</AppShell>;
 }
 
 export function welcomeDestination() {

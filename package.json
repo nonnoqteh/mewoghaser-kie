@@ -2,7 +2,7 @@
   "name": "mewoghaser-kie",
   "version": "0.1.0",
   "private": true,
-  "description": "یک وب‌اپلیکیشن ریسپانسیو و اپ‌مانند برای روایت و قضاوت ناشناس داستان‌های عاشقانه",
+  "description": "یک وب‌اپلیکیشن ریسپانسیو و اپ‌مانند برای روایت و قضاوت داستان‌های عاشقانه با نام مستعار",
   "scripts": {
     "build:pages": "NEXT_PUBLIC_BASE_PATH=/$(basename $(git remote get-url origin) .git) next build && touch out/.nojekyll",
     "dev": "next dev",

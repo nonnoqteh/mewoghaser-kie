@@ -4,7 +4,7 @@ import Link from "@/components/AppLink";
 import { PenLine } from "@/components/CatIcons";
 
 import { publicPage } from "@/lib/publicPage";
-export const metadata = publicPage("/", "میوقصر کیه | روایت و قضاوت ناشناس", "داستان‌های عاشقانه رو بخون، رأی بده و ماجرای خودت رو ناشناس یا با اسم مستعار تعریف کن.");
+export const metadata = publicPage("/", "میوقصر کیه | داستان و رأی‌گیری", "داستان‌های عاشقانه رو بخون، رأی بده و ماجرای خودت رو با اسم مستعار تعریف کن.");
 
 export default function HomePage() {
   return (

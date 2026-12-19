@@ -26,7 +26,7 @@ const sections = [
 ] as const;
 type Section = (typeof sections)[number][0];
 
-export function Activity({ owner, name }: { owner: string; name: string }) {
+export function Activity({ owner }: { owner: string }) {
   const [active, select] = useState<Section>("stories");
   const [data, setData] = useState<ReturnType<typeof readActivity>>();
   const [status, notify] = useState("");
@@ -54,12 +54,10 @@ export function Activity({ owner, name }: { owner: string; name: string }) {
   return (
     <section className={styles.panel} aria-label="فعالیت‌های من">
       <header>
-        <h1>
-          پیشی من <bdi>{name || "گربهٔ ناشناس"}</bdi>
-        </h1>
+        <h2 className="text-lg font-bold">فعالیت‌های من</h2>
         <a href="#customize">
           <ShieldCheck size={26} />
-          پروفایل و حریم خصوصی
+          ویرایش پیشی
         </a>
       </header>
       <div className={styles.stats}>
@@ -148,7 +146,7 @@ function Entry({
               field.reportValidity();
               return;
             }
-            if (onChange({ title, text, anonymous: values.has("anonymous") }))
+            if (onChange({ title, text }))
               setMode("read");
           }}
         >
@@ -174,14 +172,6 @@ function Entry({
               onInput={(e) => e.currentTarget.setCustomValidity("")}
             />
           </label>
-          <label>
-            <input
-              name="anonymous"
-              type="checkbox"
-              defaultChecked={item.anonymous}
-            />{" "}
-            نمایش ناشناس
-          </label>
           <div>
             <button type="submit">ذخیرهٔ نوشته</button>
             <button type="button" onClick={() => setMode("read")}>
@@ -197,7 +187,6 @@ function Entry({
             {item.title}
             <ArrowLeft size={24} />
           </Link>
-          {item.anonymous && <small>ناشناس</small>}
           <p>{item.text}</p>
           {canEdit &&
             (mode === "remove" ? (

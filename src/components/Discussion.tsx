@@ -20,8 +20,6 @@ export function Discussion({
   comments: string[];
 }) {
   const cat = useCat();
-  const [privateChoice, setPrivateChoice] = useState<boolean>();
-  const anonymous = privateChoice ?? cat.anonymous ?? false;
   const key = notesKey(id);
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -193,13 +191,11 @@ export function Discussion({
               ...notes,
               {
                 profileId: cat.profileId,
-                anonymous,
                 text: draft.trim(),
                 parent: reply,
               },
             ];
             setNotes(updated);
-            setPrivateChoice(undefined);
             setDraft("");
             setReply(null);
             try {
@@ -222,7 +218,7 @@ export function Discussion({
               </button>
             </div>
           )}
-          <Byline cat={cat} anonymous={anonymous} onChange={setPrivateChoice} />
+          <Byline cat={cat} />
           <textarea
             ref={input}
             value={draft}

@@ -20,6 +20,15 @@ let next = 0;
 function user() {
   const ip = "192.0.2." + ++next;
   let cookie = "";
+  let registration: Promise<void> | undefined;
+  async function register() {
+    const created = await app.inject({
+      method: "PUT", url: "/api/me/profile", payload: profile,
+      remoteAddress: ip, headers: { origin: env.APP_ORIGIN, cookie },
+    });
+    assert.equal(created.statusCode, 200, created.body);
+    cookie = String(created.headers["set-cookie"] ?? cookie).split(";")[0];
+  }
   return async (
     method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
@@ -27,6 +36,8 @@ function user() {
     status = 200,
     key?: string,
   ) => {
+    if (!cookie && !path.startsWith("/admin/") && !["/me", "/me/profile", "/recover"].includes(path))
+      await (registration ??= register());
     const res = await app.inject({
       method,
       url: "/api" + path,
@@ -53,7 +64,7 @@ function user() {
     return res.json();
   };
 }
-const profile = { nickname: "بادام", coat: 1, avatar: true, extras: [] };
+const profile = { acceptedRules: true, nickname: "بادام", coat: 1, avatar: true, extras: [] };
 const story = {
   narrator: "BOY",
   title: "عنوان",
@@ -132,14 +143,16 @@ test("retrying a story or reply does not duplicate content or counters", async (
   const a = user(),
     b = user();
   const key = randomUUID();
-  await a("POST", "/stories", story, 428, key);
+  await a("GET", "/me");
+  await a("POST", "/stories", story, 403, key);
+  await a("PUT", "/me/profile", profile);
   const [one, two] = await Promise.all(
     [1, 2].map(() => a("POST", "/stories", story, 201, key)),
   );
   assert.equal(one.id, two.id);
   await a("POST", "/stories", { ...story, title: "نام تازه" }, 409, key);
   assert.equal((await a("GET", "/stories?scope=mine")).items.length, 1);
-  await b("GET", "/me");
+  await b("PUT", "/me/profile", profile);
   assert.notEqual((await b("POST", "/stories", story, 201, key)).id, one.id);
   const path = "/stories/" + one.id;
   const parent = await a("POST", path + "/comments", root, 201);
@@ -293,9 +306,10 @@ test("monitoring is opt-in and exposes route templates without user data", async
   const id = randomUUID();
   await observed.inject({ url: "/api/stories/" + id + "?q=private-value" });
   assert.equal((await observed.inject({ url: "/metrics" })).statusCode, 401);
+  const registered = await observed.inject({ method: "PUT", url: "/api/me/profile", payload: profile, headers: { origin: env.APP_ORIGIN } });
   const search = await observed.inject({
     url: "/api/stories?q=private-query",
-    headers: { "x-request-id": "client-id" },
+    headers: { cookie: String(registered.headers["set-cookie"]).split(";")[0], "x-request-id": "client-id" },
   });
   assert.equal(search.statusCode, 200);
   assert.match(String(search.headers["x-request-id"]), /^[a-f0-9-]{36}$/);
@@ -317,7 +331,7 @@ test("monitoring is opt-in and exposes route templates without user data", async
 test("expired submissions and recovery codes are no longer usable and get cleaned up", async () => {
   const { cleanupExpired } = await import("./cleanup.mts");
   const a = user();
-  await a("GET", "/me");
+  await a("PUT", "/me/profile", profile);
   const key = randomUUID();
   const { id } = await a("POST", "/stories", story, 201, key);
   const { code } = await a("POST", "/me/recovery");
@@ -385,26 +399,29 @@ test("bulk erasure subtracts a thread only once even if the owner also replied",
   assert.equal((await b("GET", "/me/comments")).items.length, 1);
 });
 
-test("owner edits detach identity permanently and hidden content leaves stats", async () => {
+test("owner edits preserve detached identity and hidden content leaves stats", async () => {
   const a = user(),
     b = user();
   await a("PUT", "/me/profile", profile);
   const { id } = await a("POST", "/stories", story, 201);
   const url = "/stories/" + id;
-  const edit = { title: "عنوان جدید", body: "متن تازه", anonymous: true };
+  const edit = { title: "عنوان جدید", body: "متن تازه" };
   await b("PUT", url, edit, 404);
   await a("PUT", url, edit, 204);
-  await a("PUT", url, { ...edit, anonymous: false }, 204);
+  await a("PUT", url, { ...edit, anonymous: true }, 422);
+  await db`UPDATE posts SET profile_id=NULL WHERE id=${id}`;
+  await a("PUT", url, edit, 204);
   const result = await b("GET", url);
   assert.equal(result.title, edit.title);
   assert.equal(result.author.nickname, null);
   const note = await a("POST", url + "/comments", root, 201);
   assert.equal(note.avatar.coat, 1);
+  await db`UPDATE posts SET profile_id=NULL WHERE id=${note.id}`;
   await b("PUT", "/comments/" + note.id, { text: "تغییر" }, 404);
   await a(
     "PUT",
     "/comments/" + note.id,
-    { text: "تغییر", anonymous: true },
+    { text: "تغییر" },
     204,
   );
   const updated = (await b("GET", url + "/comments")).items[0];
@@ -431,7 +448,7 @@ test("owner edits detach identity permanently and hidden content leaves stats", 
 test("daily progress follows recovery, counts distinct activities once and is erased", async () => {
   const a = user(),
     b = user();
-  await a("GET", "/me");
+  await a("PUT", "/me/profile", profile);
   const key = randomUUID();
   const { id } = await a("POST", "/stories", story, 201, key);
   await a("POST", "/stories", story, 201, key);
@@ -441,18 +458,20 @@ test("daily progress follows recovery, counts distinct activities once and is er
   const earned = await a("GET", "/me/progress");
   assert.equal(earned.days, 1);
   assert.equal(earned.today.length, 3);
+  await b("PUT", "/me/profile", profile);
   assert.equal((await b("GET", "/me/progress")).days, 0);
   const { code } = await a("POST", "/me/recovery");
   await b("POST", "/recover", { code, replaceSession: true }, 204);
   assert.deepEqual(await b("GET", "/me/progress"), earned);
   await b("DELETE", "/me", { confirm: "DELETE" }, 204);
-  assert.equal((await b("GET", "/me/progress")).days, 0);
+  await b("GET", "/me/progress", undefined, 403);
 });
 
 test("outfits require server-earned XP and only one can be equipped", async () => {
   const a = user();
   const save = (extras: string[], status = 200) =>
     a("PUT", "/me/profile", { ...profile, extras }, status);
+  await save([]);
   await save(["شال نعناعی"], 403);
   const { id } = await a("POST", "/stories", story, 201);
   await save(["شال نعناعی", "عینک"]);
@@ -480,7 +499,7 @@ test("private notifications exclude self, duplicate and removed activity", async
   const note = await b(
     "POST",
     path + "/comments",
-    { ...root, anonymous: true },
+    root,
     201,
   );
   await c("POST", path + "/comments", { text: "پاسخ", parentId: note.id }, 201);
@@ -513,7 +532,7 @@ test("private support isolates senders, retries safely, permits only admin repli
   const sender = user(), stranger = user();
   const post = { topic: "bug", body: "  فرم کار نمی‌کنه  " };
   const key = randomUUID();
-  await sender("GET", "/me");
+  await sender("PUT", "/me/profile", profile);
   await sender("POST", "/support", { ...post, body: " " }, 422, key);
   const { id } = await sender("POST", "/support", post, 201, key);
   assert.equal((await sender("POST", "/support", post, 201, key)).id, id);

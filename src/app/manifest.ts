@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "میوقصر کیه",
     short_name: "میوقصر کیه",
     description:
-      "روایت ناشناس داستان‌های عاشقانه و شکست‌های عشقی و قضاوت جمعی بدون نیاز به ثبت‌نام",
+      "روایت داستان‌های عاشقانه و شکست‌های عشقی و قضاوت جمعی با نام مستعار",
     start_url: (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/",
     display: "standalone",
     orientation: "portrait",

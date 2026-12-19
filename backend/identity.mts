@@ -99,6 +99,11 @@ export function withOwner<T>(
     if (!privateAction) {
       const [block] =
         await tx`SELECT 1 FROM moderation_blocks WHERE owner_id=${req.owner}`;
+      // Blocked legacy accounts still need to accept the rules to reach support.
+      if (block && route === "/api/me/profile") {
+        const [complete] = await tx`SELECT 1 FROM profiles WHERE owner_id=${req.owner} AND rules_accepted_at IS NOT NULL`;
+        if (!complete) return work(tx);
+      }
       if (block)
         throw new ApiError(
           403,

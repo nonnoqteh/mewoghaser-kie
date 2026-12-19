@@ -110,20 +110,11 @@ function History({ scope, changed }: { scope: string; changed: () => void }) {
       )
     )
       return;
-    const anonymous = row.anonymous || !!data?.has("anonymous");
-    if (
-      data &&
-      anonymous &&
-      !row.anonymous &&
-      !confirm("نامت برای همیشه از این نوشته برداشته بشه؟")
-    )
-      return;
     wait(true);
     warn("");
     try {
       const body = data
         ? {
-            anonymous,
             ...(comment
               ? { text: data.get("text") }
               : { title: data.get("title"), body: data.get("text") }),
@@ -173,14 +164,6 @@ function History({ scope, changed }: { scope: string; changed: () => void }) {
                     maxLength={"text" in row ? limits.comment : limits.body}
                   />
                 </label>
-                {row.anonymous ? (
-                  <p>این نوشته ناشناس می‌مونه.</p>
-                ) : (
-                  <label>
-                    <input type="checkbox" name="anonymous" /> نامم برای همیشه
-                    از این نوشته برداشته بشه
-                  </label>
-                )}
                 <div>
                   <button>ذخیرهٔ نوشته</button>
                   <button type="button" onClick={() => edit("")}>
@@ -203,7 +186,6 @@ function History({ scope, changed }: { scope: string; changed: () => void }) {
               )}
               {row.isMine && (
                 <div>
-                  {row.anonymous && <small>ناشناس</small>}
                   <button disabled={busy} onClick={() => edit(row.id)}>
                     <PenLine />
                     ویرایش

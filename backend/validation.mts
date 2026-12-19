@@ -33,10 +33,8 @@ const extras = z
   .refine(unique)
   .refine((a) => !(a.includes("تاج") && a.includes("کلاه")));
 export const profile = z.strictObject({
-  anonymous: z.boolean().optional(),
-  nickname: plain(limits.nickname)
-    .nullable()
-    .transform((name) => name || null),
+  acceptedRules: z.literal(true),
+  nickname: required(limits.nickname).refine(name => /[\p{L}\p{N}]/u.test(name)),
   coat: z.number().int().min(0).max(5),
   extras,
   avatar: z.boolean(),
@@ -44,7 +42,6 @@ export const profile = z.strictObject({
 export const role = z.strictObject({ narrator: z.enum(narrators) });
 export const story = z.strictObject({
   ...role.shape,
-  anonymous: z.boolean().optional(),
   title: required(limits.title),
   body: required(limits.body),
   category: z.enum(categories),
@@ -52,7 +49,6 @@ export const story = z.strictObject({
   nickname: plain(limits.nickname).optional(),
 });
 export const comment = z.strictObject({
-  anonymous: z.boolean().optional(),
   text: required(limits.comment),
   parentId: z.uuid().nullable(),
 });

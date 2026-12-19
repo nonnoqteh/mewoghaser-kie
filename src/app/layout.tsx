@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/vazirmatn";
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/AppShell";
 import { PwaRegister } from "@/components/PwaRegister";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { FirstVisit } from "@/components/FirstVisit";
@@ -9,9 +8,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: true },
-  title: "میوقصر کیه | روایت و قضاوت ناشناس",
+  title: "میوقصر کیه | داستان و رأی‌گیری",
   description:
-    "با نام مستعار یا به‌صورت مهمان، داستان عاشقانه یا شکست عشقی‌ت رو بنویس و بذار بقیه منصفانه قضاوتش کنن.",
+    "با نام مستعار، داستان عاشقانه یا شکست عشقی‌ت رو بنویس و بذار بقیه منصفانه قضاوتش کنن.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -36,12 +35,7 @@ import { Session } from "@/components/Session";
 import { connected } from "@/lib/client";
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export default function RootLayout({ children }: { children: ReactNode }) {
-  const content = (
-    <>
-      <FirstVisit />
-      <AppShell>{children}</AppShell>
-    </>
-  );
+  const content = <FirstVisit>{children}</FirstVisit>;
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <body
