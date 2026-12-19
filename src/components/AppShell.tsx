@@ -49,10 +49,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="topbar">
-        <div className="mx-auto flex max-w-[896px] items-center justify-between px-4 py-3">
+        <div className="header-row">
           <Link
             href="/"
-            className="flex items-center gap-1 whitespace-nowrap max-[380px]:text-sm max-[380px]:[&>svg]:hidden min-[801px]:max-[960px]:[&>svg]:hidden text-lg font-bold min-[1120px]:text-2xl"
+            className="header-brand"
           >
             <PixelCat happy size={40} />
             میوقصر کیه
@@ -64,17 +64,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 href={href}
                 aria-current={pathname === href ? "page" : undefined}
               >
-                <Icon size={32} />
+                <Icon size={28} />
                 {label}
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-1">
+          <div className="header-tools">
             <Inbox />
             <Companion />
             <button
               onClick={toggleTheme}
-              className="grid size-11 place-items-center rounded-full border border-[var(--border-warm)]"
               aria-label={theme === "light" ? "حالت تاریک" : "حالت روشن"}
             >
               {theme === "light" ? <Moon size={28} /> : <Sun size={28} />}
