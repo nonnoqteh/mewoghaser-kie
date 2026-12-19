@@ -22,8 +22,8 @@ export function notifications(app: FastifyInstance, db: DB) {
  (p.story_id IS NOT NULL) AS discussion
  FROM notifications n JOIN posts p ON p.id=n.post_id AND NOT p.hidden
  JOIN posts s ON s.id=coalesce(p.story_id,p.id) AND NOT s.hidden
- WHERE n.recipient=${req.owner} AND n.created_at>now()-interval '30 days'
- AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts c WHERE c.id=p.parent_id AND NOT c.hidden))
+ WHERE NOT separated(n.recipient,n.actor) AND NOT separated(n.recipient,s.owner_id) AND n.recipient=${req.owner} AND n.created_at>now()-interval '30 days'
+ AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts c WHERE c.id=p.parent_id AND NOT c.hidden AND NOT separated(n.recipient,c.owner_id)))
  ORDER BY n.created_at DESC,n.id DESC LIMIT 30`;
     return { items };
   });

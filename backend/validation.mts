@@ -62,6 +62,7 @@ export const bookmark = z.strictObject({ saved: z.boolean() });
 export const report = z.strictObject({
   targetType: z.enum(["story", "comment"]),
   targetId: z.uuid(),
+  account: z.boolean().default(false),
   reason: z.enum(["privacy", "harassment", "spam", "other"]),
 });
 export const resolution = z.strictObject({
@@ -83,7 +84,7 @@ export const feed = page.extend({
     .transform(searchable)
     .refine((term) => Array.from(term).length >= 2 && term.length <= 160)
     .optional(),
-  scope: z.enum(["mine", "liked", "voted"]).optional(),
+  scope: z.enum(["mine", "liked", "voted", "mutual"]).optional(),
   sort: z.enum(["latest", "trending", "views", "likes"]).default("latest"),
   category: z.enum(categories).optional(),
   saved: z.enum(["true", "false"]).optional(),

@@ -16,6 +16,7 @@ import {
 } from "@/components/catProfile";
 import { Mascot } from "@/components/Companion";
 import { PawPrint } from "@/components/CatIcons";
+import { Connections } from "@/components/Social";
 import { SavedStories } from "./SavedStories";
 import { clearWelcomeDestination, welcomeDestination } from "@/components/FirstVisit";
 import { CommunityRules } from "@/components/CommunityRules";
@@ -229,6 +230,7 @@ export default function Room() {
       {!registering && <SavedStories />}
       {!registering && connected && (
         <>
+          <Connections />
           <LiveActivity />
           <Rewards owner="current" full onProgress={setProgress} />
         </>

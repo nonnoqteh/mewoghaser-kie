@@ -169,10 +169,10 @@ function PreviewFeed({
     (s) =>
       (!term ||
         (!hidden.has(s.id) &&
-          [s.title, s.body, s.tag].some((field) =>
+          [s.title, s.body, s.tag, ...(s.tags ?? [])].some((field) =>
             searchable(field).includes(term),
           ))) &&
-      (!filter || s.tag === filter) &&
+      (!filter || s.tag === filter || s.tags?.includes(filter)) &&
       (!onlySaved || saved.includes(s.id)),
   );
   const [scores, setScores] = useState<Record<string, number>>({});

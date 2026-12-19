@@ -11,50 +11,8 @@ import { MessageCircle, Send, ReportCat, ReplyCat } from "./CatIcons";
 import { Mascot } from "./Companion";
 import { VoteCat } from "./CatReaction";
 
-export function ReportForm({
-  id,
-  comment = false,
-}: {
-  id: string;
-  comment?: boolean;
-}) {
-  const [status, set] = useState("");
-  const [sent, done] = useState(false);
-  if (sent) return <p role="status">گزارش برای بررسی ثبت شد.</p>;
-  return (
-    <form
-      className="flex flex-wrap gap-2 items-center"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const reason = new FormData(e.currentTarget).get("reason");
-        try {
-          await api("reports", "POST", {
-            targetType: comment ? "comment" : "story",
-            targetId: id,
-            reason,
-          });
-          done(true);
-        } catch (e) {
-          set(problem(e));
-        }
-      }}
-    >
-      <select
-        aria-label="دلیل گزارش"
-        name="reason"
-        className="bg-[var(--bg-card)] p-2"
-      >
-        <option value="privacy">نقض حریم خصوصی</option>
-        <option value="harassment">آزار و توهین</option>
-        <option value="spam">هرزنامه</option>
-        <option value="other">سایر</option>
-      </select>
-      <button className="cat-secondary">ثبت گزارش</button>
-      <span role="alert">{status}</span>
-    </form>
-  );
-}
-
+import { ReportForm } from "./ReportForm";
+import { Social } from "./Social";
 export function LiveDiscussion({
   id,
   count,
@@ -212,6 +170,7 @@ function Note({ item, added }: { item: StoryComment; added: () => void }) {
         </span>
       )}
       <bdi className="font-bold">{item.author.nickname || "پیشی"}</bdi>
+      {item.person && <Social person={item.person} post={item.id} comment />}
       <p className="whitespace-pre-wrap [overflow-wrap:anywhere] leading-7">
         {item.text}
       </p>

@@ -743,3 +743,67 @@ test("visible views deduplicate per reader and story, rankings paginate independ
   await db`UPDATE posts SET hidden=true WHERE id=${seen}`;
   await b("POST", path + "/view", undefined, 404);
 });
+
+test("mutual feed, independent user reports and two-way blocks", async () => {
+  const a = visitor(), b = visitor(), c = visitor();
+  const post = async (v: typeof a, title: string) => (await v("POST", "/stories",
+    { ...story, title, body: title + " قصه", tags: ["دانشگاه"] }, 201)).id;
+  const mine = await post(a, "اول");
+  const theirs = await post(b, "دوم");
+  const third = await post(c, "سوم");
+  const path = "/stories/" + theirs;
+  const other = (await a("GET", path)).person;
+  const me = (await b("GET", "/stories/" + mine)).person;
+  const act = (v: typeof a, id: string, action: string, status = 204) =>
+    v("PUT", "/people/" + id, { action }, status);
+  const friends = async () => (await a("GET", "/stories?scope=mutual&category=" + encodeURIComponent("دانشگاه"))).items.map((s: {id:string}) => s.id);
+  assert.notEqual(me.id, other.id);
+  assert.equal((await a("GET", "/stories/" + mine)).person, undefined);
+  await act(a, me.id, "follow", 404);
+  await act(a, other.id, "follow");
+  assert.deepEqual(await friends(), []);
+  assert.equal((await b("GET","/me/people?list=followers")).items[0].id,me.id);
+  await act(b, me.id, "follow");
+  const latest = await post(b,"چهارم");
+  assert.deepEqual(await friends(), [latest,theirs]);
+  await act(a, other.id, "unfollow");
+  assert.deepEqual(await friends(), []);
+  await act(a, other.id, "follow");
+  const comment = await b("POST", "/stories/" + third + "/comments", {text:"پاسخ من",parentId:null},201);
+  const input = {targetId:theirs,targetType:"story",reason:"spam"};
+  const userReport = await a("POST","/reports",{...input,account:true},202);
+  assert.notEqual(userReport.id, (await a("POST","/reports",input,202)).id);
+  const reports = await a("GET","/admin/reports?limit=50",undefined,200,true);
+  assert.ok(reports.items.some((r: {id:string;account:boolean}) => r.id === userReport.id && r.account));
+  await act(a,other.id,"block");
+  assert.equal((await a("GET","/me/people?list=blocked")).items[0].id,other.id);
+  assert.deepEqual(await friends(),[]);
+  await a("GET",path,undefined,404);
+  await b("GET","/stories/" + mine,undefined,404);
+  await a("POST",path+"/view",undefined,404);
+  await a("PUT",path+"/saved",{saved:true},404);
+  await a("PUT",path+"/reaction",{reaction:"like"},404);
+  await a("POST",path+"/comments",{text:"نه",parentId:null},404);
+  await a("POST","/stories/" + third + "/comments",{text:"نه",parentId:comment.id},422);
+  assert.equal((await a("GET","/stories/" + third + "/comments")).items.length,0);
+  await act(b,me.id,"follow",404);
+  await act(a,other.id,"unblock");
+  assert.equal((await a("GET",path)).person.followsMe,false);
+  assert.equal((await a("GET",path)).person.following,false);
+});
+
+test("opposite blocks are independent and erased profiles leave no connections", async () => {
+  const a = visitor(), b = visitor();
+  const left = await a("POST", "/stories", story, 201);
+  const right = await b("POST", "/stories", story, 201);
+  const one = (await b("GET", "/stories/" + left.id)).person.id;
+  const two = (await a("GET", "/stories/" + right.id)).person.id;
+  await Promise.all([
+    a("PUT", "/people/" + two, { action: "block" }, 204),
+    b("PUT", "/people/" + one, { action: "block" }, 204),
+  ]);
+  await b("PUT", "/people/" + one, { action: "unblock" }, 204);
+  await b("GET", "/stories/" + left.id, undefined, 404);
+  await b("DELETE", "/me", { confirm: "DELETE" }, 204);
+  assert.deepEqual((await a("GET", "/me/people?list=blocked")).items, []);
+});

@@ -1,7 +1,9 @@
 "use client";
 import { StoryViews } from "./StoryViews";
 import { badges } from "@/lib/discovery";
-import { LiveDiscussion, ReportForm } from "./LiveDiscussion";
+import { Social } from "./Social";
+import { ReportForm } from "./ReportForm";
+import { LiveDiscussion } from "./LiveDiscussion";
 import { likeKeyFor } from "./activity";
 
 import { reward } from "@/components/rewardEvents";
@@ -32,6 +34,7 @@ const fa = (n: number) => n.toLocaleString("fa-IR");
 type Props = {
   setNarrator?: (role: Narrator) => void;
   live?: {
+    person?: import("@/lib/api").Person;
     rating: 1 | -1 | 0;
     rate: (v: 1 | -1 | 0) => void;
     count: number;
@@ -141,7 +144,7 @@ export function StoryCardPreview({
     >
       <div className="cat-meta">
         <PixelCat seed={id} happy={!!selected} />
-        <div className="grow">
+        <div className="min-w-0 grow [overflow-wrap:anywhere]">
           <b className="[overflow-wrap:anywhere]">
             <bdi>{story.nickname?.trim() || "پیشی"}</bdi>
           </b>
@@ -151,7 +154,7 @@ export function StoryCardPreview({
             </div>
           )}
           <div className="mt-1 text-xs text-[var(--text-muted)]">
-            {timeAgo} · {tag} · <StoryViews id={id} views={story.views} />
+            {timeAgo} · {[tag, ...(story.tags ?? [])].join("، ")} · <StoryViews id={id} views={story.views} />
           </div>
         </div>
         {!story.local && (
@@ -176,6 +179,7 @@ export function StoryCardPreview({
           </>
         )}
       </div>
+      {live?.person && <Social person={live.person} post={id} />}
       <p role="status" className="text-sm">
         {notice}
       </p>

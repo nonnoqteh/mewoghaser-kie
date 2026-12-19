@@ -1,7 +1,7 @@
 "use client";
 import { reward } from "@/components/rewardEvents";
 import { NarratorField } from "@/components/Narrator";
-import { Byline } from "@/components/Byline";
+import { CommunityRules } from "@/components/CommunityRules";
 
 import Link from "@/components/AppLink";
 import { connected } from "@/lib/client";
@@ -20,6 +20,20 @@ export function StoryForm() {
   const retry = useRef({ data: "", key: "" });
   const cat = useCat();
   const preview = !connected;
+  const [topics, select] = useState<string[]>([]);
+  const [custom, type] = useState("");
+  const primary = topics.find(topic => categories.some(c => c === topic));
+  const pending = custom.split(/[,،]/).map(t => t.trim()).filter(Boolean);
+  const all = [...new Set([...topics, ...pending])];
+  function add() {
+    if (all.length > 11 || pending.some(t => t.length > 32)) {
+      setError("حداکثر ۱۱ موضوع و برچسب، هر کدوم تا ۳۲ حرف.");
+      return;
+    }
+    select(all);
+    type("");
+    setError("");
+  }
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [status, setStatus] = useState<"editing" | "sending" | "sent">(
@@ -30,6 +44,10 @@ export function StoryForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status !== "editing") return;
+    if (!primary || all.length > 11 || pending.some(t => t.length > 32)) {
+      setError("حداقل یک موضوع از فهرست انتخاب کن. حداکثر ۱۰ برچسب اضافه، هر کدوم تا ۳۲ حرف.");
+      return;
+    }
     const input = storyInput(
       new FormData(event.currentTarget),
       title,
@@ -49,6 +67,7 @@ export function StoryForm() {
           title: input.title,
           body: input.body,
           tag: input.category,
+          tags: input.tags,
           profileId: cat.profileId,
         });
         setStatus("sent");
@@ -103,7 +122,7 @@ export function StoryForm() {
         disabled={status === "sending"}
         className="min-w-0 space-y-5 text-sm font-bold"
       >
-        <Byline cat={cat} />
+        <p className="rounded-2xl bg-[var(--bg-soft)] px-4 py-3 font-normal">نویسندهٔ داستان · <bdi className="font-bold text-[var(--accent-primary)]">{cat.name}</bdi></p>
         <NarratorField />
         <label className="block">
           عنوان داستان
@@ -120,22 +139,30 @@ export function StoryForm() {
             placeholder="مثلاً چرا دیگه جوابم رو نمی‌ده؟"
           />
         </label>
-        <fieldset className="flex min-w-0 flex-wrap gap-2">
-          <legend className="mb-2">موضوع داستان</legend>
-          {categories.map((category) => (
-            <label key={category} className="cursor-pointer">
-              <input
-                required
-                type="radio"
-                name="category"
-                value={category}
-                className="peer sr-only"
-              />
-              <span className="inline-flex min-h-11 items-center rounded-full border border-[var(--border-warm)] px-3 text-xs font-medium peer-checked:border-transparent peer-checked:bg-[#ba3350] peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent-secondary)]">
-                {category}
-              </span>
-            </label>
-          ))}
+        <fieldset className="min-w-0 space-y-3">
+          <legend>موضوع و برچسب‌ها</legend>
+          <p className={muted}>یک یا چند موضوع انتخاب کن. اولین انتخابت موضوع اصلیه.</p>
+          <input type="hidden" name="category" value={primary ?? ""} />
+          <input type="hidden" name="tags" value={all.filter(t => t !== primary).join("،")} />
+          <div className="flex flex-wrap gap-2">
+            {Array.from(new Set([...categories, ...topics])).map(topic => (
+              <button type="button" key={topic} aria-pressed={topics.includes(topic)}
+                disabled={!topics.includes(topic) && topics.length >= 11}
+                onClick={() => {
+                  select(topics.includes(topic) ? topics.filter(t => t !== topic) : [...topics, topic]);
+                  setError("");
+                }}
+                className="min-h-10 rounded-full border border-[var(--border-warm)] px-3 text-xs font-medium aria-pressed:bg-[#ba3350] aria-pressed:text-white disabled:opacity-50">
+                {topic}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-baseline gap-2">
+            <input aria-label="برچسب دلخواه" className={field + " min-w-0"} value={custom}
+              placeholder="برچسب دلخواه…" maxLength={320} onChange={e => type(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+            <button type="button" className="cat-secondary" disabled={!pending.length} onClick={add}>افزودن</button>
+          </div>
         </fieldset>
         <label className="block">
           چی شد؟
@@ -153,16 +180,6 @@ export function StoryForm() {
             placeholder="از جایی شروع کن که ماجرا عوض شد…"
           />
         </label>
-        {!preview && (
-          <label className="block">
-            برچسب‌ها <span className={muted}>(اختیاری، با ویرگول جدا کن)</span>
-            <input
-              name="tags"
-              className={field}
-              placeholder="اعتماد، فاصله، دلخوری"
-            />
-          </label>
-        )}
         {preview && (
           <p className="text-xs leading-6 font-normal">
             نسخهٔ آزمایشی · داستان عمومی نمی‌شه و با بستن این تب از دسترس خارج
@@ -186,6 +203,7 @@ export function StoryForm() {
               : "ارسال داستان"}
         </button>
       </fieldset>
+      <CommunityRules />
     </form>
   );
 }

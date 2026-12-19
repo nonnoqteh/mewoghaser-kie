@@ -10,16 +10,16 @@ import type { Reaction, Poll, Profile } from "../src/lib/api.ts";
 import * as input from "./validation.mts";
 import { asComment, type CommentRow } from "./read.mts";
 
-export async function visibleTarget(tx: Tx, id: string, isStory: boolean) {
+export async function visibleTarget(tx: Tx, id: string, isStory: boolean, owner: string) {
   const [target] = await tx`
-    SELECT p.id,p.likes,p.dislikes,p.counts FROM posts p
-    WHERE p.id=${id} AND NOT p.hidden AND
+    SELECT p.id,p.profile_id,p.likes,p.dislikes,p.counts FROM posts p
+    WHERE p.id=${id} AND NOT separated(${owner},p.owner_id) AND NOT p.hidden AND
       ${
         isStory
           ? tx`p.story_id IS NULL`
           : tx`
-        EXISTS (SELECT 1 FROM posts WHERE id=p.story_id AND NOT hidden)
-        AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts WHERE id=p.parent_id AND NOT hidden))`
+        EXISTS (SELECT 1 FROM posts WHERE id=p.story_id AND NOT hidden AND NOT separated(${owner},owner_id))
+        AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts WHERE id=p.parent_id AND NOT hidden AND NOT separated(${owner},owner_id)))`
       }
     FOR UPDATE OF p`;
   return target ?? input.missing();
@@ -93,7 +93,7 @@ export function writes(app: FastifyInstance, sql: DB) {
     const { choice } = input.vote.parse(req.body);
     return withOwner(sql, req, async (tx) => {
       // Lock the counter row before reading the previous choice, even for first votes.
-      const story = await visibleTarget(tx, id, true);
+      const story = await visibleTarget(tx, id, true, req.owner);
       const [old] = await tx<{ choice: keyof Poll["counts"] }[]>`
         SELECT choice FROM ballots WHERE post_id=${id} AND owner_id=${req.owner}`;
       const counts: Poll["counts"] = story.counts;
@@ -113,7 +113,7 @@ export function writes(app: FastifyInstance, sql: DB) {
       const { id } = input.path.parse(req.params);
       const { reaction } = input.reaction.parse(req.body);
       return withOwner(sql, req, async (tx) => {
-        const target = await visibleTarget(tx, id, kind === "stories");
+        const target = await visibleTarget(tx, id, kind === "stories", req.owner);
         const [old] = await tx<{ reaction: Reaction }[]>`
           SELECT reaction FROM reactions WHERE post_id=${id} AND owner_id=${req.owner}`;
         if ((old?.reaction ?? null) === reaction)
@@ -148,7 +148,7 @@ export function writes(app: FastifyInstance, sql: DB) {
     const { saved } = input.bookmark.parse(req.body);
     return withOwner(sql, req, async (tx) => {
       const [story] =
-        await tx`SELECT 1 FROM posts WHERE id=${id} AND story_id IS NULL AND NOT hidden FOR SHARE`;
+        await tx`SELECT 1 FROM posts WHERE id=${id} AND story_id IS NULL AND NOT hidden AND NOT separated(${req.owner},owner_id) FOR SHARE`;
       if (!story) input.missing();
       if (saved) {
         const [added] =
@@ -164,7 +164,7 @@ export function writes(app: FastifyInstance, sql: DB) {
     const { text, parentId } = input.comment.parse(req.body);
     const comment = await withOwner(sql, req, async (tx) => {
       // Always take locks in story -> root order, including during moderation.
-      await visibleTarget(tx, id, true);
+      await visibleTarget(tx, id, true, req.owner);
       const commentId = await submitOnce(
         tx,
         req,
@@ -173,7 +173,7 @@ export function writes(app: FastifyInstance, sql: DB) {
           await guardPost(tx, req.owner, text);
           if (parentId) {
             const [parent] = await tx`UPDATE posts SET child_count=child_count+1
-          WHERE id=${parentId} AND story_id=${id} AND parent_id IS NULL AND NOT hidden RETURNING id`;
+          WHERE id=${parentId} AND story_id=${id} AND parent_id IS NULL AND NOT hidden AND NOT separated(${req.owner},owner_id) RETURNING id`;
             if (!parent) input.invalid();
           }
           await tx`UPDATE posts SET child_count=child_count+1 WHERE id=${id}`;

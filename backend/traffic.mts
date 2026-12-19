@@ -9,7 +9,7 @@ export function traffic(app: FastifyInstance, db: DB, secret: string) {
     return db.begin(async tx => {
       const [story] = await tx`
         SELECT views,(now() AT TIME ZONE 'Asia/Tehran')::date::text AS day
-        FROM posts WHERE id=${id} AND story_id IS NULL AND NOT hidden FOR UPDATE`;
+        FROM posts WHERE id=${id} AND story_id IS NULL AND NOT hidden AND NOT separated(${req.owner},owner_id) FOR UPDATE`;
       if (!story) return missing();
       // The short-lived key cannot be shared across stories or days.
       const digest = createHmac("sha256", secret)

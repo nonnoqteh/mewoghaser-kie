@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { ApiError } from "./validation.mts";
 import type { DB } from "./db.mts";
+import { social } from "./social.mts";
 import { reads } from "./read.mts";
 import { writes } from "./write.mts";
 import { moderation } from "./moderation.mts";
@@ -35,6 +36,7 @@ const limits = new Map([
   ["/api/stories/:id/view", 90],
   ["/api/stories", 5],
   ["/api/stories/:id/comments", 30],
+  ["/api/people/:id", 40],
   ["/api/reports", 10],
   ["/api/me/profile", 10],
   ["/api/me/recovery", 5],
@@ -205,7 +207,7 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
   app.get("/health/live", async () => ({ ok: true }));
   app.get("/health/ready", async () => {
     const [version] =
-      await db`SELECT 1 FROM migrations WHERE name='013_story_views.sql'`;
+      await db`SELECT 1 FROM migrations WHERE name='014_social.sql'`;
     if (!version)
       throw new ApiError(503, "NOT_READY", "پایگاه داده آماده نیست.");
     await db`SELECT 1 FROM posts,account_state,submissions LIMIT 0`;
@@ -216,6 +218,7 @@ export async function buildApp(db: DB, env: NodeJS.ProcessEnv = process.env) {
   notifications(app, db);
   activity(app, db);
   reads(app, db, config.SESSION_SECRET);
+  social(app, db, config.SESSION_SECRET);
   writes(app, db);
   privacy(app, db, cookies);
   moderation(app, db, config.SESSION_SECRET);

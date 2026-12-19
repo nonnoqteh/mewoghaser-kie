@@ -2,6 +2,7 @@ import type { Category, StoryInput, VerdictKey, Votes } from "./stories";
 
 // JSON representations. See docs/API.md for paths and authorization.
 export type Reaction = "like" | "dislike";
+export type Person = { id: string; nickname: string; following: boolean; followsMe: boolean };
 export type Author = { nickname: string | null };
 export type Profile = Author & {
   coat: number;
@@ -19,6 +20,7 @@ export type Story = Omit<StoryInput, "nickname" | "narrator"> & {
   narrator: StoryInput["narrator"] | null;
   id: string;
   author: Author;
+  person?: Person;
   createdAt: string;
   poll: Poll;
   reactions: Reactions;
@@ -35,13 +37,14 @@ export type StoryComment = CommentInput & {
   id: string;
   storyId: string;
   author: Author;
+  person?: Person;
   createdAt: string;
   reactions: Reactions;
 };
 export type Page<T> = { items: T[]; nextCursor: string | null };
 export type ApiError = { error: { code: string; message: string } };
 export type FeedQuery = {
-  scope?: "mine" | "liked" | "voted";
+  scope?: "mutual" | "mine" | "liked" | "voted";
   sort?: "latest" | "trending" | "views" | "likes";
   category?: Category;
   saved?: boolean;

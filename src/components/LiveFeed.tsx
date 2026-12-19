@@ -23,6 +23,21 @@ export function LiveFeed({
   trending?: boolean;
   sort: "views" | "trending" | "likes";
 }) {
+  const [mutual, friends] = useState(() => !detail && !trending &&
+    typeof window !== "undefined" && new URLSearchParams(location.search).get("feed") === "friends");
+  function switchFeed(value: boolean) {
+    const url = new URL(location.href);
+    if (value) url.searchParams.set("feed", "friends");
+    else url.searchParams.delete("feed");
+    history.replaceState(null, "", url);
+    friends(value);
+  }
+  const [version, refresh] = useState(0);
+  useEffect(() => {
+    function changed() { if (mutual) refresh(v => v + 1); }
+    window.addEventListener("mewo-connection", changed);
+    return () => window.removeEventListener("mewo-connection", changed);
+  }, [mutual]);
   const [category, choose] = useState("");
   const [saved, toggle] = useState(false);
   const [input, type] = useState("");
@@ -34,13 +49,23 @@ export function LiveFeed({
     return () => clearTimeout(timer);
   }, [input, short]);
   const query = new URLSearchParams({ sort: trending ? sort : "latest" });
+  if (mutual) query.set("scope","mutual");
   if (term) query.set("q", term);
   if (category) query.set("category", category);
   if (saved) query.set("saved", "true");
   const path = detail ? "stories/" + detail : "stories?" + query;
   return (
     <>
-      {!detail && !trending && <Rewards owner="current" />}
+      {!detail && !trending && <>
+        <div role="group" aria-label="داستان‌های تازه" className="mb-3 grid grid-cols-2 gap-2 rounded-2xl bg-[var(--bg-soft)] p-1.5">
+          {["همگانی","دوستان دوطرفه"].map((label,i) => (
+            <button key={label} aria-pressed={mutual === !!i} onClick={() => switchFeed(!!i)}
+              className="rounded-xl py-3 text-sm font-bold aria-pressed:bg-[var(--bg-card)] aria-pressed:text-[var(--accent-primary)] aria-pressed:shadow-sm">{label}</button>
+          ))}
+        </div>
+        {mutual && <p className="mb-3 text-sm">اینجا داستان‌های کسایی رو می‌بینی که همدیگه رو دنبال می‌کنین.</p>}
+        <Rewards owner="current" />
+      </>}
       {!detail && (
         <div className="filters">
           <label>
@@ -80,7 +105,7 @@ export function LiveFeed({
           )}
         </form>
       )}
-      <Stories key={path} path={path} single={!!detail} saved={saved} />
+      <Stories key={version + path} path={path} single={!!detail} saved={saved} />
     </>
   );
 }
@@ -96,6 +121,8 @@ function Stories({
 }) {
   const { items, set, controls, empty } = useList<Story>(path, single);
   const [hidden, hide] = useState<Set<string>>(new Set());
+  if (empty && path === "stories?sort=latest&scope=mutual")
+    return <p className="my-5 text-center text-sm">هنوز داستانی از دوستات نیست. از بخش همگانی پیشی‌ها رو دنبال کن و توی «پیشی من» دنبال‌کننده‌هات رو ببین.</p>;
   if (empty && path === "stories?sort=latest")
     return <><p>هنوز داستانی منتشر نشده. با این نمونه شروع کن!</p><TrialStory /></>;
   const list = items;
@@ -188,6 +215,7 @@ function LiveCard({
           body: s.body,
           timeAgo: new Date(s.createdAt).toLocaleDateString("fa-IR"),
           tag: s.category,
+          tags: s.tags,
           views: s.views,
           nickname: s.author.nickname ?? undefined,
           initialVotes: votes,
@@ -220,6 +248,7 @@ function LiveCard({
           })
         }
         live={{
+          person: s.person,
           rating: r.mine === "like" ? 1 : r.mine === "dislike" ? -1 : 0,
           count: s.commentCount,
           added: () => change({ commentCount: s.commentCount + 1 }),

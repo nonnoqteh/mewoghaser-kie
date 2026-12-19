@@ -16,12 +16,13 @@ import { review, setHidden } from "./review.mts";
 export function moderation(app: FastifyInstance, sql: DB, secret: string) {
   review(app, sql, secret);
   app.post("/api/reports", async (req, res) => {
-    const { targetId, targetType, reason } = report.parse(req.body);
+    const { targetId, targetType, reason, account } = report.parse(req.body);
     const result = await withOwner(sql, req, async (tx) => {
-      await visibleTarget(tx, targetId, targetType === "story");
-      const [row] = await tx`INSERT INTO reports(post_id,reporter_id,reason)
-        VALUES (${targetId},${req.owner},${reason})
-        ON CONFLICT (post_id,reporter_id) DO UPDATE SET reason=reports.reason RETURNING id`;
+      const post = await visibleTarget(tx, targetId, targetType === "story", req.owner);
+      if (account && (!post.profile_id || post.profile_id === req.owner)) missing();
+      const [row] = await tx`INSERT INTO reports(post_id,reporter_id,reason,account_report)
+        VALUES (${targetId},${req.owner},${reason},${account})
+        ON CONFLICT (post_id,reporter_id,account_report) DO UPDATE SET reason=reports.reason RETURNING id`;
       return row;
     });
     return res.code(202).send(result);
@@ -48,6 +49,7 @@ export function moderation(app: FastifyInstance, sql: DB, secret: string) {
         created_at: Date;
         rank: number;
         reason: string;
+        account_report: boolean;
         post_id: string;
         story_id: string | null;
         title: string | null;
@@ -56,7 +58,7 @@ export function moderation(app: FastifyInstance, sql: DB, secret: string) {
         blocked: boolean;
         moderated: boolean;
       }[]
-    >`SELECT r.id,r.created_at,0 AS rank,r.reason,r.post_id,p.story_id,p.title,p.body,p.hidden,p.moderated,EXISTS(SELECT 1 FROM moderation_blocks b WHERE b.owner_id=p.owner_id) AS blocked
+    >`SELECT r.id,r.created_at,0 AS rank,r.reason,r.account_report,r.post_id,p.story_id,p.title,p.body,p.hidden,p.moderated,EXISTS(SELECT 1 FROM moderation_blocks b WHERE b.owner_id=p.owner_id) AS blocked
       FROM reports r JOIN posts p ON p.id=r.post_id WHERE r.decision IS NULL
       ${after ? sql`AND (r.created_at,r.id)>(${after.created_at},${after.id})` : sql``}
       ORDER BY r.created_at,r.id LIMIT ${q.limit + 1}`;
@@ -64,11 +66,12 @@ export function moderation(app: FastifyInstance, sql: DB, secret: string) {
       id: row.id,
       createdAt: row.created_at,
       reason: row.reason,
+      ...(row.account_report ? { account: true } : {}),
       targetId: row.post_id,
       targetType: row.story_id ? "comment" : "story",
       storyId: row.story_id ?? row.post_id,
       title: row.title,
-      body: row.body,
+      body: row.account_report ? "گزارش کاربر · " + row.body : row.body,
       hidden: row.hidden,
       blocked: row.blocked,
       removed: row.hidden && !row.moderated,

@@ -33,11 +33,11 @@ export function activity(app: FastifyInstance, db: DB) {
  SELECT count(*) FILTER(WHERE p.story_id IS NULL)::int AS stories,
  count(*) FILTER(WHERE p.story_id IS NOT NULL)::int AS comments,
  COALESCE(sum(p.likes - CASE WHEN r.reaction='like' THEN 1 ELSE 0 END),0)::int AS likes,
- (SELECT count(*)::int FROM ballots b JOIN posts s ON s.id=b.post_id WHERE b.owner_id=${req.owner} AND NOT s.hidden) AS votes
+ (SELECT count(*)::int FROM ballots b JOIN posts s ON s.id=b.post_id WHERE b.owner_id=${req.owner} AND NOT s.hidden AND NOT separated(${req.owner},s.owner_id)) AS votes
  FROM posts p LEFT JOIN reactions r ON r.post_id=p.id AND r.owner_id=${req.owner}
  WHERE p.owner_id=${req.owner} AND NOT p.hidden
- AND (p.story_id IS NULL OR EXISTS (SELECT 1 FROM posts s WHERE s.id=p.story_id AND NOT s.hidden))
- AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts c WHERE c.id=p.parent_id AND NOT c.hidden))`;
+ AND (p.story_id IS NULL OR EXISTS (SELECT 1 FROM posts s WHERE s.id=p.story_id AND NOT s.hidden AND NOT separated(${req.owner},s.owner_id)))
+ AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts c WHERE c.id=p.parent_id AND NOT c.hidden AND NOT separated(${req.owner},c.owner_id)))`;
     return stats;
   });
   for (const kind of ["stories", "comments"]) {
@@ -60,8 +60,8 @@ export function activity(app: FastifyInstance, db: DB) {
  title=${"title" in data ? data.title : null},body=${"body" in data ? data.body : data.text}
  WHERE id=${id} AND owner_id=${req.owner} AND NOT hidden
  AND (story_id IS NULL)=${kind === "stories"}
- AND (p.story_id IS NULL OR EXISTS(SELECT 1 FROM posts s WHERE s.id=p.story_id AND NOT s.hidden))
- AND (p.parent_id IS NULL OR EXISTS(SELECT 1 FROM posts c WHERE c.id=p.parent_id AND NOT c.hidden))
+ AND (p.story_id IS NULL OR EXISTS(SELECT 1 FROM posts s WHERE s.id=p.story_id AND NOT s.hidden AND NOT separated(${req.owner},s.owner_id)))
+ AND (p.parent_id IS NULL OR EXISTS(SELECT 1 FROM posts c WHERE c.id=p.parent_id AND NOT c.hidden AND NOT separated(${req.owner},c.owner_id)))
  RETURNING id`;
         if (!updated) missing();
       });

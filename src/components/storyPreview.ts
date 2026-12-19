@@ -8,6 +8,7 @@ export interface StoryPreviewItem {
   nickname?: string;
   id: string;
   tag: Category;
+  tags?: string[];
   timeAgo: string;
   views?: number;
   title: string;
