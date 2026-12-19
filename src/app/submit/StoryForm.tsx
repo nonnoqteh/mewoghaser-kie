@@ -1,5 +1,6 @@
 "use client";
 import { reward } from "@/components/rewardEvents";
+import { NarratorField } from "@/components/Narrator";
 import { Byline } from "@/components/Byline";
 
 import Link from "@/components/AppLink";
@@ -38,7 +39,7 @@ export function StoryForm() {
       cat.profileId && !anonymous ? cat.name : undefined,
     );
     if (!input) {
-      setError("عنوان، متن و موضوع داستان رو بررسی کن.");
+      setError("نقش راوی، عنوان، متن و موضوع داستان رو بررسی کن.");
       return;
     }
     setError("");
@@ -46,6 +47,7 @@ export function StoryForm() {
     try {
       if (preview) {
         addStory({
+          narrator: input.narrator,
           title: input.title,
           body: input.body,
           tag: input.category,
@@ -106,6 +108,7 @@ export function StoryForm() {
         className="min-w-0 space-y-5 text-sm font-bold"
       >
         <Byline cat={cat} anonymous={anonymous} onChange={setPrivateChoice} />
+        <NarratorField />
         <label className="block">
           عنوان داستان
           <span aria-hidden className={muted + " float-left"}>

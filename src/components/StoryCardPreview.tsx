@@ -20,7 +20,8 @@ import {
   PawPrint,
 } from "@/components/CatIcons";
 
-import { previewPoll, type VerdictKey } from "@/lib/stories";
+import { CompleteNarrator } from "./Narrator";
+import { narratorLabels, type Narrator, previewPoll, type VerdictKey } from "@/lib/stories";
 import type { StoryPreviewItem } from "./storyPreview";
 import Link from "@/components/AppLink";
 import { PixelCat } from "./PixelCat";
@@ -28,6 +29,7 @@ import { Discussion } from "./Discussion";
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 type Props = {
+  setNarrator?: (role: Narrator) => void;
   live?: {
     rating: 1 | -1 | 0;
     rate: (v: 1 | -1 | 0) => void;
@@ -47,6 +49,7 @@ type Props = {
   detail: boolean;
 };
 export function StoryCardPreview({
+  setNarrator,
   live,
   owner,
   story,
@@ -103,7 +106,7 @@ export function StoryCardPreview({
   const [pulse, setPulse] = useState(0);
   const [notice, setNotice] = useState("");
   const [report, setReport] = useState(false);
-  const { total, results } = previewPoll(initialVotes, selected);
+  const { total, results } = previewPoll(initialVotes, selected, story.narrator);
   const labels = badges(
     Object.entries(initialVotes).map(([k, n]) => n + Number(k === selected)),
     (story.initialLikes ?? 0) + Number(rating === 1),
@@ -141,6 +144,11 @@ export function StoryCardPreview({
           <b className="[overflow-wrap:anywhere]">
             <bdi>{story.nickname?.trim() || "گربهٔ ناشناس"}</bdi>
           </b>
+          {story.narrator && (
+            <div className="mt-1 text-xs font-bold text-[var(--accent-primary)]">
+              {narratorLabels[story.narrator]}
+            </div>
+          )}
           <div className="mt-1 text-xs text-[var(--text-muted)]">
             {timeAgo} · {tag}
           </div>
@@ -160,6 +168,7 @@ export function StoryCardPreview({
                 title,
                 body,
                 tag,
+                narrator: story.narrator ? narratorLabels[story.narrator] : undefined,
                 results: selected ? results : [],
               }}
             />
@@ -201,6 +210,7 @@ export function StoryCardPreview({
         )}
       </Heading>
       <p className="text-[15px] leading-8">{body}</p>
+      {!story.narrator && setNarrator && <CompleteNarrator save={setNarrator} />}
       <div className="poll-title">
         <PawPrint size={21} />
         <strong>{selected ? "بقیه چی گفتن؟" : "به نظرت میوقصر کیه؟"}</strong>

@@ -22,7 +22,16 @@ export const VERDICT_OPTIONS = [
 export type VerdictKey = (typeof VERDICT_OPTIONS)[number]["key"];
 export type Votes = Record<VerdictKey, number>;
 
+export const narrators = ["GIRL", "BOY", "OBSERVER"] as const;
+export type Narrator = (typeof narrators)[number];
+export const narratorLabels = {
+  GIRL: "راوی دختر داستانه",
+  BOY: "راوی پسر داستانه",
+  OBSERVER: "راوی فقط داستان رو نقل می‌کنه",
+};
+
 export type StoryInput = {
+  narrator: Narrator;
   title: string;
   body: string;
   category: Category;
@@ -37,10 +46,12 @@ export function storyInput(
   body: string,
   nickname?: string,
 ): StoryInput | null {
+  const narrator = narrators.find((role) => role === data.get("narrator"));
   const category = categories.find((c) => c === data.get("category"));
   title = title.trim();
   body = body.trim();
   if (
+    !narrator ||
     !category ||
     !title ||
     !body ||
@@ -53,6 +64,7 @@ export function storyInput(
     .map((t) => t.trim())
     .filter(Boolean);
   return {
+    narrator,
     title,
     body,
     category,
@@ -66,14 +78,16 @@ export function voteTotal(votes: Votes) {
 }
 
 // Preview counts exclude the current visitor. Server totals must not be incremented again.
-export function previewPoll(initial: Votes, selected: VerdictKey | null) {
+export function previewPoll(initial: Votes, selected: VerdictKey | null, narrator?: Narrator | null) {
   const votes = { ...initial };
   if (selected) votes[selected]++;
   const total = voteTotal(votes);
   const best = Math.max(...Object.values(votes));
   const results = VERDICT_OPTIONS.map(({ key, label }) => ({
     key,
-    label,
+    label: (narrator === "GIRL" || narrator === "BOY") && (key === "GIRL" || key === "BOY")
+      ? label + (key === narrator ? " (راوی)" : " (طرف مقابل)")
+      : label,
     leading: total > 0 && votes[key] === best,
     percent: total ? Math.round((100 * votes[key]) / total) : 0,
   }));

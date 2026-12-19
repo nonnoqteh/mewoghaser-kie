@@ -15,7 +15,8 @@ export type Reactions = {
   mine: Reaction | null;
 };
 export type Poll = { counts: Votes; mine: VerdictKey | null };
-export type Story = Omit<StoryInput, "nickname"> & {
+export type Story = Omit<StoryInput, "nickname" | "narrator"> & {
+  narrator: StoryInput["narrator"] | null;
   id: string;
   author: Author;
   createdAt: string;

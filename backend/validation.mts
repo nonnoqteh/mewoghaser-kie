@@ -1,7 +1,7 @@
 import { searchable } from "../src/lib/discovery.ts";
 import { isOutfit, outfits } from "../src/lib/rewards.ts";
 import { z } from "zod";
-import { categories, limits, VERDICT_OPTIONS } from "../src/lib/stories.ts";
+import { narrators, categories, limits, VERDICT_OPTIONS } from "../src/lib/stories.ts";
 
 export class ApiError extends Error {
   status: number;
@@ -41,7 +41,9 @@ export const profile = z.strictObject({
   extras,
   avatar: z.boolean(),
 });
+export const role = z.strictObject({ narrator: z.enum(narrators) });
 export const story = z.strictObject({
+  ...role.shape,
   anonymous: z.boolean().optional(),
   title: required(limits.title),
   body: required(limits.body),

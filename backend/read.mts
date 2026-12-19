@@ -18,7 +18,7 @@ type CommonRow = Pick<Story, "id" | "body"> & {
   dislikes: number;
 };
 type StoryRow = CommonRow &
-  Pick<Story, "title" | "tags" | "category" | "saved"> & {
+  Pick<Story, "narrator" | "title" | "tags" | "category" | "saved"> & {
     counts: Story["poll"]["counts"];
     choice: Story["poll"]["mine"];
   };
@@ -41,6 +41,7 @@ function common(row: CommonRow) {
 function asStory(row: StoryRow): Story {
   return {
     ...common(row),
+    narrator: row.narrator,
     title: row.title,
     body: row.body,
     category: row.category,
@@ -65,7 +66,7 @@ export function asComment(row: CommentRow): StoryComment {
 
 export function reads(app: FastifyInstance, sql: DB, secret: string) {
   const storySelect = (owner: string) => sql`
-    SELECT p.id,p.created_at,p.title,p.body,p.category,p.tags,p.child_count,p.counts,
+    SELECT p.id,p.created_at,p.title,p.narrator,p.body,p.category,p.tags,p.child_count,p.counts,
       p.likes,p.dislikes,p.profile_id IS NULL AS detached,f.nickname,f.avatar,f.coat,f.extras,b.choice,r.reaction,(s.post_id IS NOT NULL) AS saved,
       p.votes AS rank,p.owner_id=${owner} AS is_mine
     FROM posts p

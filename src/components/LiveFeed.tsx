@@ -4,6 +4,7 @@ import { Rewards } from "./Rewards";
 import { StoryQuest } from "./StoryQuest";
 import { useEffect, useState } from "react";
 import { api, problem } from "@/lib/client";
+import type { Narrator } from "@/lib/stories";
 import type { Story, Poll, Reactions } from "@/lib/api";
 import { categories } from "@/lib/stories";
 import { searchable } from "@/lib/discovery";
@@ -180,6 +181,7 @@ function LiveCard({
         {...nav}
         story={{
           id: s.id,
+          narrator: s.narrator,
           title: s.title,
           body: s.body,
           timeAgo: new Date(s.createdAt).toLocaleDateString("fa-IR"),
@@ -190,6 +192,10 @@ function LiveCard({
           initialDislikes: r.dislikes - Number(r.mine === "dislike"),
           comments: [],
         }}
+        setNarrator={s.isMine && !s.narrator ? (narrator) =>
+          run(async () => {
+            change(await api<{ narrator: Narrator }>(path + "/narrator", "PUT", { narrator }));
+          }) : undefined}
         selected={s.poll.mine}
         saved={s.saved}
         onVote={(choice) =>

@@ -2,6 +2,7 @@ import type { StoryPreviewItem } from "./storyPreview";
 export const SAMPLE_STORIES: StoryPreviewItem[] = [
   {
     id: "sample-1",
+    narrator: "GIRL",
     tag: "شکست عشقی",
     timeAgo: "۲ ساعت پیش",
     title: "بعد از ۲ سال رابطه، سر یه سوءتفاهم کوچیک بلاکم کرد",
@@ -20,6 +21,7 @@ export const SAMPLE_STORIES: StoryPreviewItem[] = [
   },
   {
     id: "sample-2",
+    narrator: "BOY",
     tag: "دوراهی رابطه",
     timeAgo: "۵ ساعت پیش",
     title: "پسورد گوشیم رو می‌خواست و من ندادم، قهر کرد",
@@ -38,6 +40,7 @@ export const SAMPLE_STORIES: StoryPreviewItem[] = [
   },
   {
     id: "sample-3",
+    narrator: "GIRL",
     tag: "کراش",
     timeAgo: "دیروز",
     title: "هر روز برام آهنگ می‌فرسته، یعنی به من علاقه داره؟",

@@ -63,14 +63,30 @@ export function writes(app: FastifyInstance, sql: DB) {
       submitOnce(tx, req, data, async () => {
         await guardPost(tx, req.owner, data.body, data.title);
         const [story] = await tx`
-      INSERT INTO posts(owner_id,profile_id,title,body,category,tags)
+      INSERT INTO posts(owner_id,profile_id,title,body,category,tags,narrator)
       VALUES (${req.owner},(SELECT owner_id FROM profiles WHERE owner_id=${req.owner} AND NOT COALESCE(${data.anonymous ?? null}::boolean,anonymous,false)),
-        ${data.title},${data.body},${data.category},${data.tags}) RETURNING id`;
+        ${data.title},${data.body},${data.category},${data.tags},${data.narrator}) RETURNING id`;
         await award(tx, req.owner, "story");
         return story.id as string;
       }),
     );
     return res.code(201).send({ id });
+  });
+
+  app.put("/api/stories/:id/narrator", async (req) => {
+    const { id } = input.path.parse(req.params);
+    const { narrator } = input.role.parse(req.body);
+    return withOwner(sql, req, async (tx) => {
+      const [post] = await tx`
+        SELECT narrator FROM posts WHERE id=${id} AND owner_id=${req.owner}
+          AND story_id IS NULL AND NOT hidden FOR UPDATE`;
+      if (!post) return input.missing();
+      if (post.narrator && post.narrator !== narrator)
+        throw new input.ApiError(409, "ROLE_SET", "نقش راوی قبلاً ثبت شده.");
+      if (!post.narrator)
+        await tx`UPDATE posts SET narrator=${narrator} WHERE id=${id}`;
+      return { narrator };
+    });
   });
 
   app.put("/api/stories/:id/vote", async (req) => {

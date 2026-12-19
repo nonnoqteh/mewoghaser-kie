@@ -53,6 +53,7 @@ function visitor(server = app, ip = "192.0.2." + ++next) {
   };
 }
 const story = {
+  narrator: "BOY",
   title: "  قرارمون به هم خورد ",
   body: "قرار بود همدیگه رو ببینیم ولی دیر رسیدم.",
   category: "دوراهی رابطه",
@@ -662,4 +663,28 @@ test("changes, anonymous posting, moderation and deletion keep public search con
     (await db`SELECT 1 FROM story_search WHERE post_id=${id}`).length,
     0,
   );
+});
+
+test("narrator is required, public per story and only its owner can fill a legacy gap", async () => {
+  const author = visitor(), reader = visitor();
+  for (const narrator of [undefined, null, "other"])
+    await visitor()("POST", "/stories", { ...story, narrator }, 422);
+  const { id } = await author("POST", "/stories", { ...story, anonymous: true }, 201);
+  const path = "/stories/" + id;
+  assert.equal((await reader("GET", path)).narrator, "BOY");
+  const poll = await reader("PUT", path + "/vote", { choice: "GIRL" });
+  await db`UPDATE posts SET narrator=NULL WHERE id=${id}`;
+  assert.equal((await reader("GET", path)).narrator, null);
+  const route = path + "/narrator";
+  await reader("PUT", route, { narrator: "BOY" }, 404);
+  await author("PUT", route, { narrator: "bad" }, 422);
+  for (let i = 0; i < 2; i++)
+    await author("PUT", route, { narrator: "GIRL" });
+  await author("PUT", route, { narrator: "BOY" }, 409);
+  const item = await reader("GET", path);
+  assert.equal(item.narrator, "GIRL");
+  assert.equal(item.author.nickname, null);
+  assert.deepEqual(item.poll, poll);
+  const other = await author("POST", "/stories", { ...story, narrator: "OBSERVER" }, 201);
+  assert.equal((await reader("GET", "/stories/" + other.id)).narrator, "OBSERVER");
 });

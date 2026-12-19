@@ -7,6 +7,7 @@ type PosterData = {
   title: string;
   body: string;
   tag: string;
+  narrator?: string;
   id: string;
   results: { label: string; percent: number }[];
 };
@@ -108,7 +109,8 @@ async function paint(
   text(data.tag, 130, 562, 36, "#805964", 500);
   ctx.textAlign = "right";
   panel(130, 603, 820, 3, "#f1d6c6");
-  const end = paragraph(data.title, 696, 54, 3, 700);
+  if (data.narrator) text(data.narrator, 950, 661, 32, red);
+  const end = paragraph(data.title, data.narrator ? 740 : 696, 54, 3, 700);
   const bodySize = show ? 35 : 43;
   const maxLines =
     1 + Math.floor(((show ? 1085 : 1590) - end - 10) / (bodySize * 1.52));

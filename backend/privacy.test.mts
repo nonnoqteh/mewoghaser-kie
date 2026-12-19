@@ -55,6 +55,7 @@ function user() {
 }
 const profile = { nickname: "بادام", coat: 1, avatar: true, extras: [] };
 const story = {
+  narrator: "BOY",
   title: "عنوان",
   category: "کراش",
   body: "متن آزمایشی",

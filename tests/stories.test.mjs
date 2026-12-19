@@ -30,6 +30,9 @@ test("changing a vote recomputes from the same counts and preserves ties", () =>
 test("prepare a story once for local and API use", () => {
   const data = new FormData();
   data.set("category", "کراش");
+  assert.equal(storyInput(data, "عنوان", "متن"), null);
+  data.set("narrator", "GIRL");
+  assert.equal(storyInput(data, "عنوان", "متن").narrator, "GIRL");
   data.set("tags", " دل، دوست,دل, ");
   const story = storyInput(data, " عنوان ", " متن ", "  ");
   assert.deepEqual(story.tags, ["دل", "دوست"]);
@@ -42,7 +45,7 @@ test("prepare a story once for local and API use", () => {
   data.set("category", "invalid");
   assert.equal(storyInput(data, "عنوان", "متن"), null);
 });
-const payload = { title: "عنوان", body: "متن", category: "کراش", tags: [] };
+const payload = { narrator: "GIRL", title: "عنوان", body: "متن", category: "کراش", tags: [] };
 test("story submission uses the agreed JSON request and created response", async (t) => {
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, "/api/stories");
@@ -68,4 +71,19 @@ test("HTML, missing id, malformed JSON and throttling never count as success", a
   ];
   t.mock.method(globalThis, "fetch", async () => responses.shift());
   while (responses.length) assert.ok(await submitStory(payload));
+});
+
+test("role labels never change vote keys or historical counts", () => {
+  const votes = { ...empty, BOY: 2 };
+  for (const role of ["GIRL", "BOY", "OBSERVER", null]) {
+    const { results, total } = previewPoll(votes, null, role);
+    assert.equal(total, 2);
+    assert.equal(results[1].percent, 100);
+    for (const { key, label } of results) {
+      const original = VERDICT_OPTIONS.find(v => v.key === key).label;
+      const suffix = ["GIRL", "BOY"].includes(role) && ["GIRL", "BOY"].includes(key)
+        ? key === role ? " (راوی)" : " (طرف مقابل)" : "";
+      assert.equal(label, original + suffix);
+    }
+  }
 });

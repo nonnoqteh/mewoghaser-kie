@@ -51,7 +51,7 @@ async function erasePosts(
   ), totals AS (SELECT id,sum(amount) AS amount FROM deltas GROUP BY id)
   UPDATE posts p SET child_count=p.child_count-t.amount FROM totals t WHERE p.id=t.id`;
   await tx`UPDATE posts SET hidden=true, moderated=false, owner_id=gen_random_uuid(), profile_id=null,
-    body='[حذف شده]', tags='{}', title=CASE WHEN story_id IS NULL THEN '[حذف شده]' END,
+    body='[حذف شده]', narrator=NULL, tags='{}', title=CASE WHEN story_id IS NULL THEN '[حذف شده]' END,
     category=CASE WHEN story_id IS NULL THEN '[حذف شده]' END
     WHERE owner_id=${owner} ${filter}`;
 }

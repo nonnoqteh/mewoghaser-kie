@@ -10,7 +10,7 @@ import { StoryQuest } from "./StoryQuest";
 import { searchable } from "@/lib/discovery";
 import { voteTotal, VERDICT_OPTIONS, type VerdictKey } from "@/lib/stories";
 import { StoryCardPreview } from "./StoryCardPreview";
-import { readStories } from "./localStories";
+import { readStories, writeStories } from "./localStories";
 import { authorName, useCat } from "./catProfile";
 import { SAMPLE_STORIES } from "./sampleStories";
 
@@ -221,6 +221,19 @@ function PreviewFeed({
               onVote={(choice) => vote(story.id, choice)}
               onHide={(value) => hide(story.id, value)}
               story={story}
+              setNarrator={story.local && !story.narrator && (!story.profileId || story.profileId === cat.profileId)
+                ? (narrator) => {
+                    try {
+                      const next = readStories().map(item =>
+                        item.id === story.id && !item.narrator ? { ...item, narrator } : item,
+                      );
+                      writeStories(next);
+                      setLocal(next);
+                    } catch {
+                      setNotice("ذخیرهٔ نقش در این تب ممکن نیست.");
+                    }
+                  }
+                : undefined}
               detail={!!detail}
               saved={saved.includes(story.id)}
               toggle={() => toggle(story.id)}

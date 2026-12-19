@@ -1,6 +1,7 @@
-import type { Votes, Category } from "@/lib/stories";
+import type { Narrator, Votes, Category } from "@/lib/stories";
 
 export interface StoryPreviewItem {
+  narrator?: Narrator | null;
   profileId?: string;
   local?: boolean;
   anonymous?: boolean;

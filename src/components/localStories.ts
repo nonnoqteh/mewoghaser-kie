@@ -9,7 +9,7 @@ export function readStories(): StoryPreviewItem[] {
 export function addStory(
   input: Pick<
     StoryPreviewItem,
-    "title" | "body" | "tag" | "profileId" | "anonymous"
+    "narrator" | "title" | "body" | "tag" | "profileId" | "anonymous"
   >,
 ) {
   const story: StoryPreviewItem = {
